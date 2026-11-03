@@ -13,3 +13,7 @@ credentials.json
 
 expo-env.d.ts
 # @end expo-cli
+.vercel
+.env*
+supabase/.temp/
+brag-output/

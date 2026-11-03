@@ -8,6 +8,12 @@
       "port": 8081
     },
     {
+      "name": "Expo (web, offline)",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": ["expo", "start", "--web", "--offline"],
+      "port": 8081
+    },
+    {
       "name": "Expo (dev server)",
       "runtimeExecutable": "npx",
       "runtimeArgs": ["expo", "start"],
