@@ -12,6 +12,7 @@ import { PosGate } from '../../src/components/PosGate';
 import { fetchProducts, createSale, isLowStock, SevigoProduct } from '../../src/lib/sevigo/pos';
 import { fetchSevigoBusinessProfile } from '../../src/lib/sevigo/api';
 import { reportError } from '../../src/lib/reportError';
+import { sevigoBack } from '../../src/lib/sevigo/nav';
 import { ClientPicker } from '../../src/components/ClientPicker';
 import { fetchClients, SevigoClient } from '../../src/lib/sevigo/clients';
 import { SevigoDocument } from '../../src/lib/sevigo/document';
@@ -78,7 +79,7 @@ function Pos() {
       setDone({
         kind: 'sale', number: sale.number, date: new Date(),
         business: {
-          name: biz?.businessName || 'Ma boutique', logoUrl: biz?.logoUrl, email: biz?.contactEmail,
+          name: biz?.businessName || tr('Ma boutique'), logoUrl: biz?.logoUrl, email: biz?.contactEmail,
           phone: biz?.contactPhone, address: biz?.address, accent: biz?.brandColor || undefined,
         },
         client: client ? { name: client.name, email: client.email, phone: client.phone } : undefined,
@@ -98,7 +99,7 @@ function Pos() {
   if (done) {
     return (
       <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
-        <View style={styles.doneWrap}>
+        <ScrollView contentContainerStyle={styles.doneWrap} showsVerticalScrollIndicator={false}>
           <CheckCircle size={64} color={colors.vert} />
           <Text style={[text.h2, { color: colors.encre, marginTop: spacing.md }]}>{tr('Vente enregistrée')}</Text>
           <Text style={[text.data, { color: colors.vert, fontSize: 34, marginTop: spacing.xs }]}>{money(done.total)}</Text>
@@ -117,7 +118,7 @@ function Pos() {
           <View style={{ alignSelf: 'stretch', marginTop: spacing.lg }}>
             <Button label={tr('Nouvelle vente')} onPress={() => setDone(null)} />
           </View>
-        </View>
+        </ScrollView>
       </SafeAreaView>
     );
   }
@@ -125,7 +126,7 @@ function Pos() {
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
       <View style={styles.header}>
-        <Pressable style={[styles.iconBtn, shadow.sm]} onPress={() => router.back()}>
+        <Pressable style={[styles.iconBtn, shadow.sm]} onPress={() => sevigoBack(router)}>
           <ArrowLeft size={22} color={colors.encre} />
         </Pressable>
         <Text style={[text.h2, { color: colors.encre }]}>{tr('Caisse')}</Text>
@@ -209,7 +210,7 @@ const styles = StyleSheet.create({
   searchBox: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginHorizontal: spacing.xl, marginBottom: spacing.md, backgroundColor: colors.white, borderWidth: 1, borderColor: colors.border, borderRadius: radii.md, paddingHorizontal: spacing.lg, height: 48 },
   searchInput: { flex: 1, ...text.body, color: colors.encre },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md, paddingHorizontal: spacing.xl, paddingBottom: spacing.xxxl },
-  tile: { width: '47%', flexGrow: 1, backgroundColor: colors.white, borderRadius: radii.lg, padding: spacing.md, borderWidth: 1.5, borderColor: colors.border, gap: 2 },
+  tile: { flexBasis: '47%', flexGrow: 1, maxWidth: '50%', backgroundColor: colors.white, borderRadius: radii.lg, padding: spacing.md, borderWidth: 1.5, borderColor: colors.border, gap: 2 },
   tileActive: { borderColor: colors.vert, backgroundColor: '#F2FBF6' },
   tileImg: { width: '100%', height: 84, borderRadius: radii.md, marginBottom: 4 },
   tileImgEmpty: { backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
@@ -222,7 +223,7 @@ const styles = StyleSheet.create({
   method: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, height: 42, borderRadius: radii.md, borderWidth: 1.5, borderColor: colors.border, backgroundColor: colors.white },
   methodOn: { backgroundColor: colors.vert, borderColor: colors.vert },
   error: { color: colors.terre, fontSize: 14 },
-  doneWrap: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.xl },
+  doneWrap: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.xl },
   card: { backgroundColor: colors.white, borderRadius: radii.lg, padding: spacing.lg, borderWidth: 1, borderColor: colors.border },
   sumRow: { flexDirection: 'row', paddingVertical: 4 },
   doneActions: { flexDirection: 'row', gap: spacing.sm, alignSelf: 'stretch', marginTop: spacing.md },

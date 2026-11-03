@@ -11,6 +11,7 @@ import { colors, text, radii, spacing, shadow } from '../theme/tokens';
 import { Button } from './Button';
 import { fetchSevigoUsage } from '../lib/sevigo/api';
 import { reportError } from '../lib/reportError';
+import { sevigoBack } from '../lib/sevigo/nav';
 
 import { tr } from '../i18n';
 export function PosGate({ title, children }: { title: string; children: React.ReactNode }) {
@@ -28,7 +29,7 @@ export function PosGate({ title, children }: { title: string; children: React.Re
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
       <View style={styles.header}>
-        <Pressable style={[styles.back, shadow.sm]} onPress={() => router.back()}>
+        <Pressable style={[styles.back, shadow.sm]} onPress={() => sevigoBack(router)}>
           <ArrowLeft size={22} color={colors.encre} />
         </Pressable>
         <Text style={[text.h2, { color: colors.encre }]}>{title}</Text>

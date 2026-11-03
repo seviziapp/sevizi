@@ -10,10 +10,12 @@ export default function AdminLayout() {
   // and behind a mandatory password change for a freshly created admin
   // account still on the temporary password a super admin set for them.
   const [state, setState] = useState<'checking' | 'ok' | 'denied' | 'must-change-password'>('checking');
+  const [isSuperAdmin, setIsSuperAdmin] = useState(false);
   useEffect(() => {
     fetchMyProfile()
       .then(p => {
         if (!p?.isAdmin) return setState('denied');
+        setIsSuperAdmin(!!p.isSuperAdmin);
         setState(p.forcePasswordChange ? 'must-change-password' : 'ok');
       })
       .catch(() => setState('denied'));
@@ -70,6 +72,7 @@ export default function AdminLayout() {
       <Tabs.Screen
         name="withdrawals"
         options={{
+          href: isSuperAdmin ? undefined : null, // amounts: super admins only
           tabBarLabel: 'Retraits',
           tabBarIcon: ({ color }) => <Wallet size={22} color={color} />,
         }}
@@ -88,6 +91,7 @@ export default function AdminLayout() {
       <Tabs.Screen name="requests" options={{ href: null }} />
       <Tabs.Screen name="team" options={{ href: null }} />
       <Tabs.Screen name="revenue" options={{ href: null }} />
+      <Tabs.Screen name="sevigo" options={{ href: null }} />
       <Tabs.Screen name="waitlist" options={{ href: null }} />
       <Tabs.Screen name="broadcast" options={{ href: null }} />
       <Tabs.Screen name="user-detail" options={{ href: null }} />

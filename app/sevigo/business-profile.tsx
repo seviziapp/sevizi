@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, Pressable, TextInput, ActivityIndicator, Image } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, Pressable, TextInput, ActivityIndicator, Image, KeyboardAvoidingView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { ArrowLeft, Camera } from 'lucide-react-native';
@@ -9,6 +9,7 @@ import { fetchSevigoBusinessProfile, saveSevigoBusinessProfile } from '../../src
 import { uploadDocument } from '../../src/lib/api';
 import { pickFile } from '../../src/lib/pickFile';
 import { reportError } from '../../src/lib/reportError';
+import { sevigoBack } from '../../src/lib/sevigo/nav';
 
 import { tr } from '../../src/i18n';
 export default function SevigoBusinessProfile() {
@@ -23,7 +24,11 @@ export default function SevigoBusinessProfile() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
-  useEffect(() => {
+  const [failed, setFailed] = useState(false);
+
+  function load() {
+    setFailed(false);
+    setLoading(true);
     fetchSevigoBusinessProfile()
       .then(p => {
         if (p) {
@@ -34,9 +39,10 @@ export default function SevigoBusinessProfile() {
           setAddress(p.address ?? '');
         }
       })
-      .catch(reportError)
+      .catch(e => { reportError(e); setFailed(true); })
       .finally(() => setLoading(false));
-  }, []);
+  }
+  useEffect(load, []);
 
   async function pickLogo() {
     const file = await pickFile();
@@ -59,11 +65,11 @@ export default function SevigoBusinessProfile() {
     try {
       await saveSevigoBusinessProfile({
         businessName: businessName.trim(), logoUrl,
-        contactEmail: contactEmail.trim() || undefined,
-        contactPhone: contactPhone.trim() || undefined,
-        address: address.trim() || undefined,
+        contactEmail: contactEmail.trim(),
+        contactPhone: contactPhone.trim(),
+        address: address.trim(),
       });
-      router.back();
+      sevigoBack(router);
     } catch (e: any) {
       setError(e.message ?? tr("Échec de l'enregistrement."));
     } finally {
@@ -74,7 +80,7 @@ export default function SevigoBusinessProfile() {
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
       <View style={styles.header}>
-        <Pressable style={[styles.back, shadow.sm]} onPress={() => router.back()}>
+        <Pressable style={[styles.back, shadow.sm]} onPress={() => sevigoBack(router)}>
           <ArrowLeft size={22} color={colors.encre} />
         </Pressable>
         <Text style={[text.h2, { color: colors.encre }]}>{tr('Profil entreprise')}</Text>
@@ -83,8 +89,14 @@ export default function SevigoBusinessProfile() {
 
       {loading ? (
         <ActivityIndicator color={colors.vert} style={{ marginTop: 60 }} />
+      ) : failed ? (
+        // Never show an empty form here: saving it would look like erasing the profile.
+        <Pressable style={{ padding: spacing.xl }} onPress={load}>
+          <Text style={[text.body, { color: colors.terre, textAlign: 'center' }]}>{tr('Impossible de charger votre profil. Touchez pour réessayer.')}</Text>
+        </Pressable>
       ) : (
-        <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+        <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
+        <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
           <Text style={[text.small, { color: colors.textMuted }]}>
             {tr('Ces informations préremplissent vos factures Sèvi Go.')}</Text>
 
@@ -118,6 +130,7 @@ export default function SevigoBusinessProfile() {
 
           <Button label={tr('Enregistrer')} onPress={save} loading={saving} style={{ marginTop: spacing.md }} />
         </ScrollView>
+        </KeyboardAvoidingView>
       )}
     </SafeAreaView>
   );

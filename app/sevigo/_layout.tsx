@@ -1,47 +1,94 @@
-import React from 'react';
-import { Tabs } from 'expo-router';
-import { LayoutDashboard, FileText, CreditCard } from 'lucide-react-native';
+import React, { useEffect, useState } from 'react';
+import { View, ActivityIndicator } from 'react-native';
+import { Tabs, Redirect } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { LayoutDashboard, FileText, CreditCard, User } from 'lucide-react-native';
 import { colors } from '../../src/theme/tokens';
+import { supabase } from '../../src/lib/supabase';
+import { fetchSevigoSetupComplete } from '../../src/lib/sevigo/api';
+import { tr } from '../../src/i18n';
+
+// Reached from other screens rather than the tab bar. Tab screens stay mounted
+// when you leave them, which kept old invoice forms, "sale done" screens and
+// stale data around, so these start fresh each time they are opened.
+const HIDDEN = ['new-invoice', 'invoice/[id]', 'business-profile', 'wallet', 'pos', 'products', 'sales', 'clients', 'reports'];
+
+function FreshOnFocus({ navigation, children }: { navigation: any; children: React.ReactElement }) {
+  const [focused, setFocused] = useState<boolean>(navigation.isFocused());
+  useEffect(() => {
+    const offFocus = navigation.addListener('focus', () => setFocused(true));
+    const offBlur = navigation.addListener('blur', () => setFocused(false));
+    return () => { offFocus(); offBlur(); };
+  }, [navigation]);
+  return focused ? children : null;
+}
 
 export default function SevigoLayout() {
+  const insets = useSafeAreaInsets();
+
+  // Signed-out visitors never see these screens; signing out anywhere leaves them.
+  // New accounts fill in their details first, whichever way they arrived.
+  const [access, setAccess] = useState<'checking' | 'signed-out' | 'needs-setup' | 'ok'>('checking');
+  useEffect(() => {
+    supabase.auth.getSession().then(async ({ data }) => {
+      if (!data.session) { setAccess('signed-out'); return; }
+      setAccess(await fetchSevigoSetupComplete() ? 'ok' : 'needs-setup');
+    });
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (!session) setAccess('signed-out');
+    });
+    return () => subscription.unsubscribe();
+  }, []);
+
+  if (access === 'checking') {
+    return (
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.creme }}>
+        <ActivityIndicator color={colors.vert} />
+      </View>
+    );
+  }
+  if (access === 'signed-out') return <Redirect href="/" />;
+  if (access === 'needs-setup') return <Redirect href={'/sevigo-setup' as any} />;
+
   return (
     <Tabs
+      backBehavior="history"
+      screenLayout={({ route, navigation, children }) => (
+        HIDDEN.includes(route.name) ? <FreshOnFocus navigation={navigation}>{children}</FreshOnFocus> : children
+      )}
       screenOptions={{
         headerShown: false,
-        tabBarShowLabel: false,
         tabBarActiveTintColor: colors.vert,
         tabBarInactiveTintColor: colors.textMuted,
+        tabBarLabelStyle: { fontSize: 11 },
         tabBarStyle: {
-          height: 68,
+          height: 68 + insets.bottom,
           backgroundColor: colors.white,
           borderTopWidth: 1,
           borderTopColor: colors.border,
-          paddingTop: 8,
+          paddingTop: 6,
+          paddingBottom: 8 + insets.bottom,
         },
       }}
     >
       <Tabs.Screen
         name="dashboard"
-        options={{ tabBarIcon: ({ color }) => <LayoutDashboard size={24} color={color} /> }}
+        options={{ tabBarLabel: tr('Accueil'), tabBarIcon: ({ color }) => <LayoutDashboard size={22} color={color} /> }}
       />
       <Tabs.Screen
         name="invoices"
-        options={{ tabBarIcon: ({ color }) => <FileText size={24} color={color} /> }}
+        options={{ tabBarLabel: tr('Factures'), tabBarIcon: ({ color }) => <FileText size={22} color={color} /> }}
       />
       <Tabs.Screen
         name="plan"
-        options={{ tabBarIcon: ({ color }) => <CreditCard size={24} color={color} /> }}
+        options={{ tabBarLabel: tr('Formule'), tabBarIcon: ({ color }) => <CreditCard size={22} color={color} /> }}
+      />
+      <Tabs.Screen
+        name="profile"
+        options={{ tabBarLabel: tr('Profil'), tabBarIcon: ({ color }) => <User size={22} color={color} /> }}
       />
       {/* Hidden screens — navigable but not in tab bar */}
-      <Tabs.Screen name="new-invoice"      options={{ href: null }} />
-      <Tabs.Screen name="invoice/[id]"     options={{ href: null }} />
-      <Tabs.Screen name="business-profile" options={{ href: null }} />
-      <Tabs.Screen name="wallet" options={{ href: null }} />
-      <Tabs.Screen name="pos" options={{ href: null }} />
-      <Tabs.Screen name="products" options={{ href: null }} />
-      <Tabs.Screen name="sales" options={{ href: null }} />
-      <Tabs.Screen name="clients" options={{ href: null }} />
-      <Tabs.Screen name="reports" options={{ href: null }} />
+      {HIDDEN.map(name => <Tabs.Screen key={name} name={name} options={{ href: null }} />)}
     </Tabs>
   );
 }

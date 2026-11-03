@@ -44,7 +44,7 @@ export default function AdminDashboard() {
         </View>
 
         {/* Alert row */}
-        {stats && (stats.openRequests > 0 || stats.pendingVerifications > 0 || stats.openDisputes > 0 || stats.pendingWithdrawals > 0) && (
+        {stats && (stats.openRequests > 0 || stats.pendingVerifications > 0 || stats.openDisputes > 0 || (isSuperAdmin && stats.pendingWithdrawals > 0)) && (
           <View style={styles.alertsRow}>
             {stats.openRequests > 0 && (
               <Pressable style={[styles.alertCard, { borderColor: colors.soleil }]} onPress={() => router.push('/admin/requests')}>
@@ -64,7 +64,7 @@ export default function AdminDashboard() {
                 <Text style={[text.small, { color: colors.encre }]}>{stats.openDisputes} litiges ouverts</Text>
               </Pressable>
             )}
-            {stats.pendingWithdrawals > 0 && (
+            {isSuperAdmin && stats.pendingWithdrawals > 0 && (
               <Pressable style={[styles.alertCard, { borderColor: colors.vert }]} onPress={() => router.push('/admin/withdrawals')}>
                 <Wallet size={16} color={colors.vert} />
                 <Text style={[text.small, { color: colors.encre }]}>{stats.pendingWithdrawals} demande{stats.pendingWithdrawals > 1 ? 's' : ''} de retrait</Text>
@@ -111,14 +111,18 @@ export default function AdminDashboard() {
         {/* Quick links */}
         <View style={styles.quickLinks}>
           {[
-            ...(isSuperAdmin ? [{ label: 'Revenus & rapports', route: '/admin/revenue', count: null }] : []),
+            ...(isSuperAdmin ? [
+              { label: 'Revenus & rapports', route: '/admin/revenue', count: null },
+              { label: 'Rapports Sèvi Go', route: '/admin/sevigo', count: null },
+            ] : []),
+            { label: 'Utilisateurs Sèvi Go', route: '/admin/users?filter=go', count: null },
             { label: 'Demandes ouvertes', route: '/admin/requests', count: stats?.openRequests },
             { label: 'File de vérification', route: '/admin/verification', count: stats?.pendingVerifications },
             { label: 'Litiges actifs', route: '/admin/disputes', count: stats?.openDisputes },
-            { label: 'Demandes de retrait', route: '/admin/withdrawals', count: stats?.pendingWithdrawals },
+            ...(isSuperAdmin ? [{ label: 'Demandes de retrait', route: '/admin/withdrawals', count: stats?.pendingWithdrawals }] : []),
             { label: 'Gestion utilisateurs', route: '/admin/users', count: null },
             { label: 'Codes de réduction', route: '/admin/discounts', count: null },
-            { label: 'Activité (services & ventes)', route: '/admin/activity', count: null },
+            { label: isSuperAdmin ? 'Activité (services & ventes)' : 'Activité (services)', route: '/admin/activity', count: null },
             { label: "Liste d'attente clients", route: '/admin/waitlist', count: null },
             { label: 'Diffuser un message', route: '/admin/broadcast', count: null },
             ...(isSuperAdmin ? [{ label: 'Équipe admin', route: '/admin/team', count: null }] : []),

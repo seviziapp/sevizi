@@ -1,5 +1,5 @@
 // Sèvi Go POS — product catalogue and stock (Unlimited plan).
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, Pressable, TextInput, ActivityIndicator, Image, KeyboardAvoidingView, Platform } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect } from 'expo-router';
@@ -12,6 +12,7 @@ import { pickFile } from '../../src/lib/pickFile';
 import { uploadDocument } from '../../src/lib/api';
 import { fetchProducts, saveProduct, adjustStock, archiveProduct, isLowStock, SevigoProduct } from '../../src/lib/sevigo/pos';
 import { reportError } from '../../src/lib/reportError';
+import { sevigoBack } from '../../src/lib/sevigo/nav';
 
 import { tr, locale } from '../../src/i18n';
 const money = (n: number) => `${n.toLocaleString(locale())} F`;
@@ -33,6 +34,14 @@ function Products() {
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState('');
+  const scrollRef = useRef<ScrollView>(null);
+
+  // The form sits at the top of the list: bring it into view when it opens.
+  function openDraft(d: Draft) {
+    setError('');
+    setDraft(d);
+    scrollRef.current?.scrollTo({ y: 0, animated: true });
+  }
 
   const load = useCallback(() => {
     fetchProducts().then(setProducts).catch(reportError).finally(() => setLoading(false));
@@ -63,6 +72,7 @@ function Products() {
     if (!draft) return;
     setError('');
     if (!draft.name.trim()) { setError(tr('Nom requis.')); return; }
+    if (toInt(draft.price) <= 0) { setError(tr('Indiquez le prix de vente.')); return; }
     setSaving(true);
     try {
       await saveProduct({
@@ -87,17 +97,17 @@ function Products() {
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
       <View style={styles.header}>
-        <Pressable style={[styles.iconBtn, shadow.sm]} onPress={() => router.back()}>
+        <Pressable style={[styles.iconBtn, shadow.sm]} onPress={() => sevigoBack(router)}>
           <ArrowLeft size={22} color={colors.encre} />
         </Pressable>
         <Text style={[text.h2, { color: colors.encre }]}>{tr('Produits & stock')}</Text>
-        <Pressable style={[styles.iconBtn, shadow.sm]} onPress={() => { setError(''); setDraft({ ...EMPTY }); }}>
+        <Pressable style={[styles.iconBtn, shadow.sm]} onPress={() => openDraft({ ...EMPTY })}>
           <Plus size={22} color={colors.encre} />
         </Pressable>
       </View>
 
       <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
-        <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+        <ScrollView ref={scrollRef} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
           {draft && (
             <View style={[styles.card, shadow.card]}>
               <View style={styles.rowBetween}>
@@ -158,7 +168,7 @@ function Products() {
             const low = isLowStock(p);
             return (
               <View key={p.id} style={[styles.card, shadow.card, styles.productRow]}>
-                <Pressable style={styles.productMain} onPress={() => { setError(''); setDraft({ id: p.id, name: p.name, price: String(p.price), stock: String(p.stock), threshold: String(p.lowStockThreshold), photoUrl: p.photoUrl }); }}>
+                <Pressable style={styles.productMain} onPress={() => openDraft({ id: p.id, name: p.name, price: String(p.price), stock: String(p.stock), threshold: String(p.lowStockThreshold), photoUrl: p.photoUrl })}>
                   {p.photoUrl ? <Image source={{ uri: p.photoUrl }} style={styles.thumb} /> : <View style={[styles.thumb, styles.thumbEmpty]}><Package size={20} color={colors.textMuted} /></View>}
                   <View style={{ flex: 1 }}>
                     <Text style={[text.bodyMd, { color: colors.encre }]} numberOfLines={1}>{p.name}</Text>

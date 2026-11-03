@@ -28,11 +28,12 @@ export default function SevigoDashboard() {
   const [usage, setUsage] = useState<SevigoUsage | null>(null);
   const [walletBalance, setWalletBalance] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
 
   const load = useCallback(() => {
     Promise.all([fetchSevigoInvoices(), fetchSevigoUsage(), fetchSevigoWalletBalance()])
-      .then(([inv, u, w]) => { setInvoices(inv); setUsage(u); setWalletBalance(w.balance); })
-      .catch(reportError)
+      .then(([inv, u, w]) => { setInvoices(inv); setUsage(u); setWalletBalance(w.balance); setFailed(false); })
+      .catch(e => { reportError(e); setFailed(true); })
       .finally(() => setLoading(false));
   }, []);
 
@@ -46,13 +47,21 @@ export default function SevigoDashboard() {
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-        <View style={{ alignItems: 'flex-end' }}><LanguageSwitch compact /></View>
         <View style={styles.header}>
           <SevigoLogoFull height={30} />
-          <Pressable style={[styles.iconBtn, shadow.sm]} onPress={() => router.push('/sevigo/business-profile')}>
-            <Settings size={18} color={colors.encre} />
-          </Pressable>
+          <View style={styles.headerActions}>
+            <View><LanguageSwitch compact /></View>
+            <Pressable style={[styles.iconBtn, shadow.sm]} accessibilityLabel={tr('Mon profil')} onPress={() => router.push('/sevigo/profile' as any)}>
+              <Settings size={18} color={colors.encre} />
+            </Pressable>
+          </View>
         </View>
+
+        {failed && (
+          <Pressable style={styles.errorBox} onPress={load}>
+            <Text style={[text.small, { color: colors.terre }]}>{tr('Impossible de charger vos données. Touchez pour réessayer.')}</Text>
+          </Pressable>
+        )}
 
         {/* Plan / usage */}
         <Pressable style={[styles.planWrap, shadow.card]} onPress={() => router.push('/sevigo/plan')}>
@@ -70,7 +79,7 @@ export default function SevigoDashboard() {
 
         {/* Quick stats */}
         <View style={styles.statsRow}>
-          <Pressable style={[styles.statCard, shadow.card]} onPress={() => router.push('/sevigo/wallet')}>
+          <Pressable style={[styles.statCard, shadow.card, { flexBasis: '100%' }]} onPress={() => router.push('/sevigo/wallet')}>
             <Wallet size={16} color={colors.vert} />
             <Text style={[text.data, { color: colors.encre, fontSize: 18, marginTop: spacing.sm }]}>
               {walletBalance.toLocaleString(locale())} {tr('F')}</Text>
@@ -78,13 +87,13 @@ export default function SevigoDashboard() {
           </Pressable>
           <View style={[styles.statCard, shadow.card]}>
             <TrendingUp size={16} color={colors.vert} />
-            <Text style={[text.data, { color: colors.encre, fontSize: 18, marginTop: spacing.sm }]}>
+            <Text style={[text.data, { color: colors.encre, fontSize: 18, marginTop: spacing.sm }]} numberOfLines={1} adjustsFontSizeToFit>
               {paidThisCycle.toLocaleString(locale())} {tr('F')}</Text>
             <Text style={[text.label, { color: colors.textMuted }]}>{tr('ENCAISSÉ')}</Text>
           </View>
           <View style={[styles.statCard, shadow.card]}>
             <FileText size={16} color={colors.terre} />
-            <Text style={[text.data, { color: colors.encre, fontSize: 18, marginTop: spacing.sm }]}>
+            <Text style={[text.data, { color: colors.encre, fontSize: 18, marginTop: spacing.sm }]} numberOfLines={1} adjustsFontSizeToFit>
               {outstanding.toLocaleString(locale())} {tr('F')}</Text>
             <Text style={[text.label, { color: colors.textMuted }]}>{tr('EN ATTENTE')}</Text>
           </View>
@@ -192,10 +201,12 @@ const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.creme },
   scroll: { padding: spacing.xl, paddingBottom: spacing.xxxl, gap: spacing.lg },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  headerActions: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  errorBox: { backgroundColor: '#FBE9E3', borderRadius: radii.md, padding: spacing.md },
   iconBtn: { width: 40, height: 40, borderRadius: radii.md, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' },
   planWrap: { borderRadius: radii.xl, overflow: 'hidden' },
   planBanner: { flexDirection: 'row', alignItems: 'center', padding: spacing.lg },
-  statsRow: { flexDirection: 'row', gap: spacing.md },
+  statsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
   statCard: { flex: 1, backgroundColor: colors.white, borderRadius: radii.xl, padding: spacing.lg, borderWidth: 1, borderColor: 'rgba(6,41,31,0.05)' },
   cta: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, height: 52, borderRadius: radii.md, backgroundColor: colors.vert },
   sectionHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },

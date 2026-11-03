@@ -136,6 +136,7 @@ export function buildDocumentBytes(d: SevigoDocument, cols: PaperCols = getPaper
   line(row(tr('TOTAL'), fmt(d.total), cols));
   cmd(GS, 0x21, 0x00); cmd(ESC, 0x45, 0x00);
   if (d.paymentLabel) line(row(tr('Paiement'), d.paymentLabel, cols));
+  if (d.dueDate) line(row(tr('Échéance'), d.dueDate.toLocaleDateString(locale()), cols));
   cmd(ESC, 0x61, 0x01);
   line();
   cmd(ESC, 0x45, 0x01); line(tr('Merci !')); cmd(ESC, 0x45, 0x00);

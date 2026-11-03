@@ -11,6 +11,7 @@ import { colors, text, radii, spacing, shadow } from '../../src/theme/tokens';
 import { Button } from '../../src/components/Button';
 import { fetchReport, SevigoReport } from '../../src/lib/sevigo/reports';
 import { reportError } from '../../src/lib/reportError';
+import { sevigoBack } from '../../src/lib/sevigo/nav';
 
 import { tr, locale } from '../../src/i18n';
 const money = (n: number) => `${n.toLocaleString(locale())} F`;
@@ -36,7 +37,7 @@ export default function ReportsScreen() {
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
       <View style={styles.header}>
-        <Pressable style={[styles.iconBtn, shadow.sm]} onPress={() => router.back()}><ArrowLeft size={22} color={colors.encre} /></Pressable>
+        <Pressable style={[styles.iconBtn, shadow.sm]} onPress={() => sevigoBack(router)}><ArrowLeft size={22} color={colors.encre} /></Pressable>
         <Text style={[text.h2, { color: colors.encre }]}>{tr('Rapports')}</Text>
         <View style={{ width: 40 }} />
       </View>

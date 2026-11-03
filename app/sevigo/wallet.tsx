@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, Pressable, TextInput, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, Pressable, TextInput, ActivityIndicator, KeyboardAvoidingView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { ArrowLeft, Wallet, Clock, Check, X } from 'lucide-react-native';
@@ -9,6 +9,7 @@ import { fetchSevigoWalletBalance, requestSevigoWithdrawal } from '../../src/lib
 import { fetchMyWithdrawalRequests } from '../../src/lib/api';
 import type { WithdrawalRequest } from '../../src/lib/types';
 import { reportError } from '../../src/lib/reportError';
+import { sevigoBack } from '../../src/lib/sevigo/nav';
 
 import { tr, locale } from '../../src/i18n';
 export default function SevigoWallet() {
@@ -52,7 +53,7 @@ export default function SevigoWallet() {
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
       <View style={styles.header}>
-        <Pressable style={[styles.back, shadow.sm]} onPress={() => router.back()}>
+        <Pressable style={[styles.back, shadow.sm]} onPress={() => sevigoBack(router)}>
           <ArrowLeft size={22} color={colors.encre} />
         </Pressable>
         <Text style={[text.h2, { color: colors.encre }]}>{tr('Portefeuille')}</Text>
@@ -62,7 +63,8 @@ export default function SevigoWallet() {
       {loading ? (
         <ActivityIndicator color={colors.vert} style={{ marginTop: 60 }} />
       ) : (
-        <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+        <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
+        <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
           <View style={[styles.balanceCard, shadow.card]}>
             <Wallet size={22} color={colors.vert} />
             <Text style={[text.label, { color: colors.textMuted }]}>{tr('SOLDE DISPONIBLE')}</Text>
@@ -147,6 +149,7 @@ export default function SevigoWallet() {
             </>
           )}
         </ScrollView>
+        </KeyboardAvoidingView>
       )}
     </SafeAreaView>
   );

@@ -20,10 +20,12 @@ const STATUS_LABEL: Record<SevigoInvoiceStatus, { label: string; color: string }
 
 const FILTERS: { key: 'all' | SevigoInvoiceStatus; label: string }[] = [
   { key: 'all', get label() { return tr('Toutes'); } },
+  { key: 'pending_fee', get label() { return tr('Verrouillées'); } },
   { key: 'draft', get label() { return tr('Brouillons'); } },
   { key: 'sent', get label() { return tr('Envoyées'); } },
   { key: 'paid', get label() { return tr('Payées'); } },
   { key: 'overdue', get label() { return tr('En retard'); } },
+  { key: 'cancelled', get label() { return tr('Annulées'); } },
 ];
 
 export default function SevigoInvoices() {
@@ -31,9 +33,13 @@ export default function SevigoInvoices() {
   const [invoices, setInvoices] = useState<SevigoInvoice[]>([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<'all' | SevigoInvoiceStatus>('all');
+  const [failed, setFailed] = useState(false);
 
   const load = useCallback(() => {
-    fetchSevigoInvoices().then(setInvoices).catch(reportError).finally(() => setLoading(false));
+    fetchSevigoInvoices()
+      .then(inv => { setInvoices(inv); setFailed(false); })
+      .catch(e => { reportError(e); setFailed(true); })
+      .finally(() => setLoading(false));
   }, []);
   useEffect(load, [load]);
   useFocusEffect(useCallback(() => { load(); }, [load]));
@@ -59,6 +65,11 @@ export default function SevigoInvoices() {
 
       {loading ? (
         <ActivityIndicator color={colors.vert} style={{ marginTop: 60 }} />
+      ) : failed ? (
+        <Pressable style={styles.empty} onPress={load}>
+          <FileText size={44} color={colors.border} />
+          <Text style={[text.body, { color: colors.terre, textAlign: 'center' }]}>{tr('Impossible de charger vos données. Touchez pour réessayer.')}</Text>
+        </Pressable>
       ) : filtered.length === 0 ? (
         <View style={styles.empty}>
           <FileText size={44} color={colors.border} />
@@ -79,6 +90,11 @@ export default function SevigoInvoices() {
                   <Text style={[text.label, { color: colors.textMuted }]}>
                     {inv.number} · {new Date(inv.createdAt).toLocaleDateString(locale(), { day: 'numeric', month: 'short' })}
                   </Text>
+                  {!!inv.dueDate && inv.status !== 'paid' && inv.status !== 'cancelled' && (
+                    <Text style={[text.label, { color: inv.status === 'overdue' ? colors.terre : colors.textMuted }]}>
+                      {tr('Échéance : {date}', { date: new Date(inv.dueDate).toLocaleDateString(locale(), { day: 'numeric', month: 'short' }) })}
+                    </Text>
+                  )}
                 </View>
                 <View style={{ alignItems: 'flex-end', gap: 4 }}>
                   <Text style={[text.data, { color: colors.encre }]}>{inv.total.toLocaleString(locale())} {tr('F')}</Text>

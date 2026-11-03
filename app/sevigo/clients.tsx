@@ -1,7 +1,7 @@
-// Sèvi Go — client file (Unlimited plan): save clients once, then sell to them
+// Sèvi Go — client file (every plan): save clients once, then sell to them
 // and invoice them again later, with their full purchase history.
-import React, { useCallback, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, Pressable, TextInput, ActivityIndicator, Linking, Platform } from 'react-native';
+import React, { useCallback, useRef, useState } from 'react';
+import { View, Text, StyleSheet, ScrollView, Pressable, TextInput, ActivityIndicator, Linking, Platform, KeyboardAvoidingView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { ArrowLeft, Plus, Search, X, Users, Phone, Mail, MapPin, Store, FileText, Trash2, Pencil } from 'lucide-react-native';
@@ -11,6 +11,7 @@ import { fetchSevigoUsage } from '../../src/lib/sevigo/api';
 import { alert } from '../../src/lib/alert';
 import { fetchClients, saveClient, deleteClient, fetchClientHistory, SevigoClient, ClientPurchase } from '../../src/lib/sevigo/clients';
 import { reportError } from '../../src/lib/reportError';
+import { sevigoBack } from '../../src/lib/sevigo/nav';
 
 import { tr, locale } from '../../src/i18n';
 const money = (n: number) => `${n.toLocaleString(locale())} F`;
@@ -30,6 +31,14 @@ export default function Clients() {
   const [error, setError] = useState('');
   const [openId, setOpenId] = useState<string | null>(null);
   const [history, setHistory] = useState<ClientPurchase[] | null>(null);
+  const scrollRef = useRef<ScrollView>(null);
+
+  // The form sits at the top of the list: bring it into view when it opens.
+  function openDraft(d: Draft) {
+    setError('');
+    setDraft(d);
+    scrollRef.current?.scrollTo({ y: 0, animated: true });
+  }
 
   const load = useCallback(() => {
     fetchClients().then(setClients).catch(reportError).finally(() => setLoading(false));
@@ -69,12 +78,13 @@ export default function Clients() {
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
       <View style={styles.header}>
-        <Pressable style={[styles.iconBtn, shadow.sm]} onPress={() => router.back()}><ArrowLeft size={22} color={colors.encre} /></Pressable>
+        <Pressable style={[styles.iconBtn, shadow.sm]} onPress={() => sevigoBack(router)}><ArrowLeft size={22} color={colors.encre} /></Pressable>
         <Text style={[text.h2, { color: colors.encre }]}>{tr('Clients')}</Text>
-        <Pressable style={[styles.iconBtn, shadow.sm]} onPress={() => { setError(''); setDraft({ ...EMPTY }); }}><Plus size={22} color={colors.encre} /></Pressable>
+        <Pressable style={[styles.iconBtn, shadow.sm]} onPress={() => openDraft({ ...EMPTY })}><Plus size={22} color={colors.encre} /></Pressable>
       </View>
 
-      <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
+      <ScrollView ref={scrollRef} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         {draft && (
           <View style={[styles.card, shadow.card, { gap: spacing.sm }]}>
             <View style={styles.rowBetween}>
@@ -146,7 +156,7 @@ export default function Clients() {
                   ))}
 
                   <View style={styles.footerActions}>
-                    <Pressable style={styles.linkBtn} onPress={() => { setError(''); setDraft({ id: c.id, name: c.name, phone: c.phone ?? '', email: c.email ?? '', address: c.address ?? '', notes: c.notes ?? '' }); }}>
+                    <Pressable style={styles.linkBtn} onPress={() => openDraft({ id: c.id, name: c.name, phone: c.phone ?? '', email: c.email ?? '', address: c.address ?? '', notes: c.notes ?? '' })}>
                       <Pencil size={14} color={colors.encre} /><Text style={[text.small, { color: colors.encre }]}>{tr('Modifier')}</Text>
                     </Pressable>
                     <Pressable style={styles.linkBtn} onPress={() => confirmDelete(c)}>
@@ -159,6 +169,7 @@ export default function Clients() {
           );
         })}
       </ScrollView>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }

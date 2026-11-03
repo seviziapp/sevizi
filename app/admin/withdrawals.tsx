@@ -3,7 +3,7 @@ import { View, Text, StyleSheet, ScrollView, Pressable } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Wallet, CheckCircle, Clock, Phone } from 'lucide-react-native';
 import { colors, text, radii, spacing, shadow } from '../../src/theme/tokens';
-import { fetchWithdrawalRequests, markWithdrawalSent } from '../../src/lib/api';
+import { fetchWithdrawalRequests, markWithdrawalSent, fetchMyProfile } from '../../src/lib/api';
 import type { WithdrawalRequest } from '../../src/lib/types';
 import { reportError } from '../../src/lib/reportError';
 
@@ -17,9 +17,16 @@ function timeAgo(iso: string) {
 export default function Withdrawals() {
   const [requests, setRequests] = useState<WithdrawalRequest[]>([]);
   const [sending, setSending] = useState<string | null>(null);
+  const [access, setAccess] = useState<'checking' | 'ok' | 'denied'>('checking');
 
   useEffect(() => {
-    fetchWithdrawalRequests().then(setRequests).catch(reportError);
+    fetchMyProfile()
+      .then(p => {
+        if (!p?.isSuperAdmin) { setAccess('denied'); return; }
+        setAccess('ok');
+        return fetchWithdrawalRequests().then(setRequests);
+      })
+      .catch(e => { reportError(e); setAccess('denied'); });
   }, []);
 
   async function send(id: string) {
@@ -34,6 +41,16 @@ export default function Withdrawals() {
 
   const pending = requests.filter(r => r.status === 'pending');
   const resolved = requests.filter(r => r.status !== 'pending');
+
+  if (access !== 'ok') {
+    return (
+      <SafeAreaView style={styles.safe} edges={['top']}>
+        <View style={styles.empty}>
+          {access === 'denied' && <Text style={[text.body, { color: colors.textMuted, textAlign: 'center', padding: spacing.xl }]}>Les retraits sont réservés aux super admins.</Text>}
+        </View>
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>

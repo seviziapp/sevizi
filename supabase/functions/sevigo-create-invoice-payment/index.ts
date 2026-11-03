@@ -39,6 +39,7 @@ Deno.serve(async (req: Request) => {
     if (invErr || !invoice) throw new Error('Facture introuvable');
     if (invoice.user_id !== user.id) throw new Error("Cette facture ne vous appartient pas");
     if (invoice.status === 'paid') throw new Error('Cette facture est déjà payée.');
+    if (invoice.status === 'cancelled') throw new Error('Cette facture est annulée.');
     if (invoice.total <= 0) throw new Error('Montant de facture invalide.');
 
     const { data: sub } = await admin

@@ -4,7 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { ArrowLeft, Activity, Wrench, Wallet, CalendarClock, Crown } from 'lucide-react-native';
 import { colors, text, radii, spacing, shadow } from '../../src/theme/tokens';
-import { fetchAdminActivity } from '../../src/lib/api';
+import { fetchAdminActivity, fetchMyProfile } from '../../src/lib/api';
 import { timeAgo } from '../../src/lib/format';
 import type { AdminActivityItem, AdminActivityKind } from '../../src/lib/types';
 
@@ -33,9 +33,15 @@ export default function AdminActivity() {
   const router = useRouter();
   const [items, setItems] = useState<AdminActivityItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [showMoney, setShowMoney] = useState(false);
 
   useFocusEffect(useCallback(() => {
-    fetchAdminActivity().then(setItems).catch(() => setItems([])).finally(() => setLoading(false));
+    fetchMyProfile()
+      .then(p => {
+        setShowMoney(!!p?.isSuperAdmin);
+        return fetchAdminActivity(!!p?.isSuperAdmin);
+      })
+      .then(setItems).catch(() => setItems([])).finally(() => setLoading(false));
   }, []));
 
   const sales = items.filter(i => i.kind !== 'service_created');
@@ -49,7 +55,7 @@ export default function AdminActivity() {
         </Pressable>
         <View style={{ flex: 1 }}>
           <Text style={[text.h2, { color: colors.encre }]}>Activité</Text>
-          <Text style={[text.small, { color: colors.textMuted }]}>Nouveaux services et ventes récentes</Text>
+          <Text style={[text.small, { color: colors.textMuted }]}>{showMoney ? 'Nouveaux services et ventes récentes' : 'Nouveaux services'}</Text>
         </View>
       </View>
 
@@ -57,13 +63,15 @@ export default function AdminActivity() {
         <ActivityIndicator color={colors.vert} style={{ marginTop: 60 }} />
       ) : (
         <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-          <View style={[styles.summaryCard, shadow.card]}>
-            <Activity size={20} color={colors.vert} />
-            <View style={{ flex: 1 }}>
-              <Text style={[text.data, { color: colors.encre, fontSize: 20 }]}>{totalSales.toLocaleString('fr-FR')} F</Text>
-              <Text style={[text.label, { color: colors.textMuted }]}>TOTAL DES {sales.length} DERNIÈRES VENTES</Text>
+          {showMoney && (
+            <View style={[styles.summaryCard, shadow.card]}>
+              <Activity size={20} color={colors.vert} />
+              <View style={{ flex: 1 }}>
+                <Text style={[text.data, { color: colors.encre, fontSize: 20 }]}>{totalSales.toLocaleString('fr-FR')} F</Text>
+                <Text style={[text.label, { color: colors.textMuted }]}>TOTAL DES {sales.length} DERNIÈRES VENTES</Text>
+              </View>
             </View>
-          </View>
+          )}
 
           {items.length === 0 && (
             <Text style={[text.body, { color: colors.textMuted, textAlign: 'center', marginTop: 40 }]}>

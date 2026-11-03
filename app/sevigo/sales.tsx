@@ -10,6 +10,7 @@ import { PosGate } from '../../src/components/PosGate';
 import { alert } from '../../src/lib/alert';
 import { fetchSales, voidSale, SevigoSale } from '../../src/lib/sevigo/pos';
 import { reportError } from '../../src/lib/reportError';
+import { sevigoBack } from '../../src/lib/sevigo/nav';
 import { DocumentActions } from '../../src/components/DocumentActions';
 import { fetchSevigoBusinessProfile } from '../../src/lib/sevigo/api';
 import type { SevigoBusinessProfile } from '../../src/lib/sevigo/types';
@@ -35,7 +36,7 @@ function Sales() {
     return {
       kind: 'sale', number: s.number, date: new Date(s.createdAt),
       business: {
-        name: biz?.businessName || 'Ma boutique', logoUrl: biz?.logoUrl, email: biz?.contactEmail,
+        name: biz?.businessName || tr('Ma boutique'), logoUrl: biz?.logoUrl, email: biz?.contactEmail,
         phone: biz?.contactPhone, address: biz?.address, accent: biz?.brandColor || undefined,
       },
       client: s.clientName ? { name: s.clientName, email: s.clientEmail, phone: s.clientPhone } : undefined,
@@ -67,7 +68,7 @@ function Sales() {
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
       <View style={styles.header}>
-        <Pressable style={[styles.iconBtn, shadow.sm]} onPress={() => router.back()}>
+        <Pressable style={[styles.iconBtn, shadow.sm]} onPress={() => sevigoBack(router)}>
           <ArrowLeft size={22} color={colors.encre} />
         </Pressable>
         <Text style={[text.h2, { color: colors.encre }]}>{tr('Ventes')}</Text>

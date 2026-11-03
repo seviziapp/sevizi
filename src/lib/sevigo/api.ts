@@ -7,11 +7,27 @@ import { supabase } from '../supabase';
 import { hasSupabase, currentUser } from '../api/shared';
 import {
   SevigoInvoice, SevigoLineItem, SevigoBusinessProfile, SevigoUsage,
-  SevigoPlanId, SevigoInvoiceTemplate, computeInvoiceTotals, planById, invoiceFeeForUsage,
+  SevigoPlanId, SevigoInvoiceTemplate, computeInvoiceTotals, planById, invoiceFeeForUsage, currentInvoiceStatus,
 } from './types';
 
 import { tr } from '../../i18n';
 const TABLE_MISSING = '42P01';
+
+// On a non-2xx response supabase-js only says "Edge Function returned a non-2xx
+// status code"; the real reason is in the response body.
+async function invokeFunction<T>(name: string, body: Record<string, unknown>): Promise<T> {
+  const { data, error } = await supabase.functions.invoke(name, { body });
+  if (error) {
+    const context = (error as any)?.context;
+    let bodyMessage: string | undefined;
+    if (context && typeof context.json === 'function') {
+      try { bodyMessage = (await context.json())?.error; } catch { /* fall through */ }
+    }
+    throw new Error(bodyMessage ?? error.message);
+  }
+  if (data?.error) throw new Error(data.error);
+  return data as T;
+}
 
 function isTableMissing(error: any): boolean {
   return error?.code === TABLE_MISSING;
@@ -56,7 +72,7 @@ function mapInvoiceRow(row: any, items: any[]): SevigoInvoice {
     discountFlat: row.discount_flat ?? undefined,
     subtotal: row.subtotal,
     total: row.total,
-    status: row.status,
+    status: currentInvoiceStatus(row.status, row.due_date),
     generationFee: row.status === 'pending_fee' ? (fees[0]?.amount ?? undefined) : undefined,
     template: row.template,
     createdAt: row.created_at,
@@ -79,7 +95,7 @@ function mapLineItemRow(row: any): SevigoLineItem {
 export async function fetchSevigoUsage(): Promise<SevigoUsage> {
   if (!hasSupabase) return demoUsage;
   const user = await currentUser();
-  if (!user) return demoUsage;
+  if (!user) return { planId: 'payg', cycleStart: new Date().toISOString(), invoicesThisCycle: 0, expiresAt: null, source: 'paid' };
   const { data, error } = await supabase
     .from('sevigo_subscriptions')
     .select('plan_id, cycle_start, invoices_this_cycle, plan_expires_at, plan_source')
@@ -113,11 +129,7 @@ export async function setSevigoPlan(planId: 'payg'): Promise<void> {
 // A payment fully covered by referral credit skips PayDunya entirely and
 // returns { confirmed: true } instead — see sevigo-create-plan-payment.
 export async function createSevigoPlanPayment(planId: Exclude<SevigoPlanId, 'payg'>, returnUrl: string, cancelUrl: string, cycle: 'monthly' | 'annual' = 'monthly'): Promise<{ invoiceUrl: string; fee: number } | { confirmed: true }> {
-  const { data, error } = await supabase.functions.invoke('sevigo-create-plan-payment', {
-    body: { planId, returnUrl, cancelUrl, cycle },
-  });
-  if (error) throw error;
-  return data;
+  return invokeFunction('sevigo-create-plan-payment', { planId, returnUrl, cancelUrl, cycle });
 }
 
 export async function fetchSevigoBusinessProfile(): Promise<SevigoBusinessProfile | null> {
@@ -141,26 +153,85 @@ export async function fetchSevigoBusinessProfile(): Promise<SevigoBusinessProfil
   };
 }
 
-export async function saveSevigoBusinessProfile(profile: SevigoBusinessProfile): Promise<void> {
+// Only the fields passed are written, so saving the logo or colour from the
+// invoice screen never erases the contact details, and the reverse. An empty
+// string clears a contact field.
+export async function saveSevigoBusinessProfile(patch: Partial<SevigoBusinessProfile>): Promise<void> {
   if (!hasSupabase) return;
   const user = await currentUser();
   if (!user) throw new Error(tr('Non connecté'));
-  const { error } = await supabase.from('sevigo_business_profiles').upsert({
-    user_id: user.id,
-    business_name: profile.businessName,
-    logo_url: profile.logoUrl ?? null,
-    brand_color: profile.brandColor ?? null,
-    contact_email: profile.contactEmail ?? null,
-    contact_phone: profile.contactPhone ?? null,
-    address: profile.address ?? null,
-  }, { onConflict: 'user_id' });
+  const row: Record<string, unknown> = {};
+  if (patch.businessName !== undefined) row.business_name = patch.businessName;
+  if (patch.logoUrl !== undefined) row.logo_url = patch.logoUrl;
+  if (patch.brandColor !== undefined) row.brand_color = patch.brandColor;
+  if (patch.contactEmail !== undefined) row.contact_email = patch.contactEmail || null;
+  if (patch.contactPhone !== undefined) row.contact_phone = patch.contactPhone || null;
+  if (patch.address !== undefined) row.address = patch.address || null;
+  const { data: existing, error: readError } = await supabase
+    .from('sevigo_business_profiles').select('user_id').eq('user_id', user.id).maybeSingle();
+  if (readError) throw readError;
+  const { error } = existing
+    ? await supabase.from('sevigo_business_profiles').update(row).eq('user_id', user.id)
+    : await supabase.from('sevigo_business_profiles').insert({ user_id: user.id, business_name: tr('Mon entreprise'), ...row });
+  if (error) throw error;
+}
+
+// -- Account and first-time setup --
+
+export type SevigoAccount = { name: string; email: string; phone: string };
+
+export async function fetchSevigoAccount(): Promise<SevigoAccount | null> {
+  if (!hasSupabase) return null;
+  const user = await currentUser();
+  if (!user) return null;
+  const { data, error } = await supabase.from('profiles').select('*').eq('id', user.id).maybeSingle();
+  if (error) throw error;
+  return {
+    name: data?.full_name || user.user_metadata?.full_name || user.user_metadata?.name || '',
+    email: data?.email || user.email || '',
+    phone: data?.phone || user.phone || '',
+  };
+}
+
+// The name older versions saved when a logo or colour was picked before the
+// business had a real name: it doesn't count as having filled one in.
+export function isPlaceholderBusinessName(name: string): boolean {
+  return ['mon entreprise', 'my business'].includes(name.trim().toLowerCase());
+}
+
+// A failed check lets the user in: a bad connection must never lock an existing
+// business out of its invoices.
+export async function fetchSevigoSetupComplete(): Promise<boolean> {
+  try {
+    const [account, biz] = await Promise.all([fetchSevigoAccount(), fetchSevigoBusinessProfile()]);
+    if (!account) return true;
+    const hasBusiness = !!biz?.businessName?.trim() && !isPlaceholderBusinessName(biz.businessName);
+    return !!account.name.trim() && hasBusiness && !!(biz?.contactPhone || account.phone);
+  } catch {
+    return true;
+  }
+}
+
+export async function saveSevigoSetup(input: { fullName: string; businessName: string; phone: string; contactEmail: string; address: string; logoUrl: string | null }): Promise<void> {
+  const user = await currentUser();
+  if (!user) throw new Error(tr('Non connecté'));
+  // Business first: it is what the rest of the app reads.
+  await saveSevigoBusinessProfile({
+    businessName: input.businessName, contactPhone: input.phone, contactEmail: input.contactEmail,
+    address: input.address, logoUrl: input.logoUrl,
+  });
+  const { data: existing, error: readError } = await supabase.from('profiles').select('id').eq('id', user.id).maybeSingle();
+  if (readError) throw readError;
+  const { error } = existing
+    ? await supabase.from('profiles').update({ full_name: input.fullName, phone: input.phone }).eq('id', user.id)
+    : await supabase.from('profiles').insert({ id: user.id, role: 'client', email: user.email ?? null, onboarded: false, full_name: input.fullName, phone: input.phone });
   if (error) throw error;
 }
 
 export async function fetchSevigoInvoices(): Promise<SevigoInvoice[]> {
   if (!hasSupabase) return demoInvoices;
   const user = await currentUser();
-  if (!user) return demoInvoices;
+  if (!user) return [];
   const { data, error } = await supabase
     .from('sevigo_invoices')
     .select('*, sevigo_invoice_items(*), sevigo_invoice_generation_fees(amount, status, created_at)')
@@ -272,14 +343,25 @@ export async function updateSevigoInvoiceStatus(id: string, status: SevigoInvoic
   if (error) throw error;
 }
 
+// Final, and only from an unpaid state, checked in the update itself because a
+// client may be paying at this very moment. Fees already paid are not refunded
+// and the invoice still counts towards the plan's usage.
+export async function cancelSevigoInvoice(id: string): Promise<void> {
+  if (!hasSupabase || id.startsWith('demo-')) return;
+  const { data, error } = await supabase
+    .from('sevigo_invoices')
+    .update({ status: 'cancelled' })
+    .eq('id', id)
+    .in('status', ['pending_fee', 'draft', 'sent', 'overdue'])
+    .select('id');
+  if (error) throw error;
+  if (!data?.length) throw new Error(tr('Cette facture ne peut plus être annulée : elle a déjà été payée.'));
+}
+
 // Requests a PayDunya payment link for an invoice via the sevigo-create-invoice-payment
 // edge function (splits Sèvi Go's plan-tier fee off the top before payout).
 export async function createSevigoInvoicePayment(invoiceId: string, returnUrl: string, cancelUrl: string): Promise<{ invoiceUrl: string }> {
-  const { data, error } = await supabase.functions.invoke('sevigo-create-invoice-payment', {
-    body: { invoiceId, returnUrl, cancelUrl },
-  });
-  if (error) throw error;
-  return data;
+  return invokeFunction('sevigo-create-invoice-payment', { invoiceId, returnUrl, cancelUrl });
 }
 
 // Requests a PayDunya payment link for the invoice's generation fee (the
@@ -288,11 +370,7 @@ export async function createSevigoInvoicePayment(invoiceId: string, returnUrl: s
 // A fee fully covered by referral credit skips PayDunya entirely and
 // returns { confirmed: true } instead — see sevigo-create-generation-fee-payment.
 export async function createSevigoGenerationFeePayment(invoiceId: string, returnUrl: string, cancelUrl: string): Promise<{ invoiceUrl: string; fee: number } | { confirmed: true }> {
-  const { data, error } = await supabase.functions.invoke('sevigo-create-generation-fee-payment', {
-    body: { invoiceId, returnUrl, cancelUrl },
-  });
-  if (error) throw error;
-  return data;
+  return invokeFunction('sevigo-create-generation-fee-payment', { invoiceId, returnUrl, cancelUrl });
 }
 
 // ---- Wallet: money from clients paying a Sèvi Go invoice (minus Sèvi Go's

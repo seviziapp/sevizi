@@ -106,7 +106,7 @@ export async function fetchAdminUserDetail(id: string): Promise<AdminUserDetail 
   const provider = providerRows?.[0];
   return {
     id: profile.id,
-    fullName: profile.full_name ?? 'Sans nom',
+    fullName: profile.full_name || profile.email || 'Sans nom',
     email: profile.email ?? '',
     phone: profile.phone ?? '',
     role: profile.role,
@@ -127,6 +127,37 @@ export async function fetchAdminUserDetail(id: string): Promise<AdminUserDetail 
       id: r.id, description: r.description, category: r.category, status: r.status, createdAt: r.created_at,
     })),
   };
+}
+
+// ---- ADMIN: Sèvi Go users ----
+
+export type AdminSevigoUser = {
+  id: string;
+  fullName: string | null;
+  email: string | null;
+  phone: string | null;
+  createdAt: string;
+  lastSignInAt: string | null;
+  businessName: string | null;
+  planId: string;
+  planExpiresAt: string | null;
+  planSource: string | null;
+  invoices: number;
+  sales: number;
+  /** Invoiced + sold. Null unless the viewer is a super admin. */
+  amount: number | null;
+};
+
+export async function fetchAdminSevigoUsers(): Promise<AdminSevigoUser[]> {
+  if (!hasSupabase) return [];
+  const { data, error } = await supabase.rpc('admin_sevigo_users');
+  if (error) throw new Error(error.message);
+  return ((data ?? []) as any[]).map(u => ({
+    id: u.id, fullName: u.full_name, email: u.email, phone: u.phone,
+    createdAt: u.created_at, lastSignInAt: u.last_sign_in_at, businessName: u.business_name,
+    planId: u.plan_id, planExpiresAt: u.plan_expires_at, planSource: u.plan_source,
+    invoices: u.invoices, sales: u.sales, amount: u.amount,
+  }));
 }
 
 // Gives a user a free Sèvi Go plan for `days` days (null = no end date).
@@ -399,8 +430,19 @@ export async function adminCloseRequest(id: string, status: 'annulee' | 'termine
 // dedicated audit-log table, just a few parallel reads across tables admin
 // can already see (see migration_service_photos_and_admin_activity.sql for
 // the two RLS additions this needed on job_payments/pro_payments).
-export async function fetchAdminActivity(limit = 50): Promise<AdminActivityItem[]> {
+// Sales and prices are for super admins; other admins get new services only.
+export async function fetchAdminActivity(showMoney: boolean, limit = 50): Promise<AdminActivityItem[]> {
   if (!hasSupabase) return [];
+  if (!showMoney) {
+    const { data } = await supabase.from('provider_services').select('id, name, created_at, provider:providers(name)')
+      .order('created_at', { ascending: false }).limit(limit);
+    return (data ?? []).map((s: any): AdminActivityItem => ({
+      id: `service-${s.id}`, kind: 'service_created',
+      title: `Nouveau service : ${s.name}`,
+      subtitle: s.provider?.name ?? 'Prestataire',
+      createdAt: s.created_at,
+    }));
+  }
   const [services, jobSales, apptSales, proSales] = await Promise.all([
     supabase.from('provider_services').select('id, name, price, created_at, provider:providers(name)')
       .order('created_at', { ascending: false }).limit(limit),

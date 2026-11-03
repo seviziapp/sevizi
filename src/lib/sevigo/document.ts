@@ -12,6 +12,7 @@ export type SevigoDocument = {
   kind: 'invoice' | 'sale';
   number: string;
   date: Date;
+  dueDate?: Date;
   business: { name: string; logoUrl?: string | null; email?: string; phone?: string; address?: string; accent?: string };
   client?: { name: string; email?: string; phone?: string };
   lines: { description: string; qty: number; unitPrice: number; total: number }[];
@@ -31,6 +32,7 @@ export function invoiceToDocument(inv: SevigoInvoice, biz: SevigoBusinessProfile
   const status: Record<string, string> = { paid: tr('Payée'), sent: tr('En attente de paiement'), overdue: tr('En retard'), draft: tr('À régler') };
   return {
     kind: 'invoice', number: inv.number, date: new Date(inv.createdAt),
+    dueDate: inv.dueDate ? new Date(inv.dueDate) : undefined,
     business: {
       name: biz?.businessName || tr('Mon entreprise'), logoUrl: biz?.logoUrl, email: biz?.contactEmail,
       phone: biz?.contactPhone, address: biz?.address, accent: biz?.brandColor || undefined,
@@ -52,6 +54,7 @@ export function documentText(d: SevigoDocument): string {
     ...d.adjustments.map(a => `${a.label} : ${fr(a.amount)}`),
     tr('TOTAL : {amount}', { amount: fr(d.total) }),
     ...(d.paymentLabel ? [tr('Paiement : {label}', { label: d.paymentLabel })] : []),
+    ...(d.dueDate ? [tr('Échéance : {date}', { date: d.dueDate.toLocaleDateString(locale()) })] : []),
     '',
     tr('Merci !'),
     tr('Document généré avec Sèvi Go — go.sevizi.app'),
@@ -89,7 +92,7 @@ export function documentHtml(d: SevigoDocument, format: 'a4' | 'receipt'): strin
   const a4 = `
     <div class="top">
       ${lockup(44, 26)}
-      <div class="topRight"><div class="docTitle" style="color:${accent}">${title}</div><div class="bold">${esc(d.number)}</div><div class="muted">${date}</div></div>
+      <div class="topRight"><div class="docTitle" style="color:${accent}">${title}</div><div class="bold">${esc(d.number)}</div><div class="muted">${date}</div>${d.dueDate ? `<div class="bold">${tr('Échéance : {date}', { date: d.dueDate.toLocaleDateString(locale()) })}</div>` : ''}</div>
     </div>
     <div class="rule" style="background:${accent}"></div>
     <div class="two">
@@ -143,6 +146,7 @@ export function documentHtml(d: SevigoDocument, format: 'a4' | 'receipt'): strin
     ${adj.length ? `<div class="rrow"><span>${tr('Sous-total')}</span><span>${fr(d.subtotal)}</span></div>${adj.map(a => `<div class="rrow"><span>${esc(a.label)}</span><span>${a.txt}</span></div>`).join('')}` : ''}
     <div class="rrow bold grandR"><span>${tr('TOTAL')}</span><span>${fr(d.total)}</span></div>
     ${d.paymentLabel ? `<div class="rrow"><span>${tr('Paiement')}</span><span>${esc(d.paymentLabel)}</span></div>` : ''}
+    ${d.dueDate ? `<div class="rrow"><span>${tr('Échéance')}</span><span>${d.dueDate.toLocaleDateString(locale())}</span></div>` : ''}
     <div class="dash"></div>
     <div class="center bold">${tr('Merci !')}</div>
     <div class="center muted" style="margin-top:4px">${tr('Généré avec Sèvi Go · go.sevizi.app')}</div>

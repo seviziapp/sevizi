@@ -31,6 +31,13 @@ export const SEVIGO_PLANS: SevigoPlan[] = [
 export type SevigoInvoiceStatus = 'pending_fee' | 'draft' | 'sent' | 'paid' | 'overdue' | 'cancelled';
 export type SevigoInvoiceTemplate = 'classic' | 'modern' | 'minimal';
 
+// An unpaid invoice past its due date is overdue. Worked out when read (the
+// report does the same in SQL), so nothing has to run each night to keep it true.
+export function currentInvoiceStatus(status: SevigoInvoiceStatus, dueDate?: string | null): SevigoInvoiceStatus {
+  const late = !!dueDate && new Date(dueDate).getTime() < Date.now();
+  return late && (status === 'draft' || status === 'sent') ? 'overdue' : status;
+}
+
 export interface SevigoLineItem {
   id: string;
   description: string;
