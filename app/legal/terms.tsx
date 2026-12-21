@@ -66,8 +66,8 @@ export default function TermsOfService() {
         </Section>
 
         <Section title="6. Paiement et commission">
-          Le paiement d'une mission se fait exclusivement via Sèvizi, par mobile money (Flooz, T-Money) ou
-          carte bancaire, via un paiement sécurisé traité par PayDunya — les paiements en espèces ne sont
+          Le paiement d'une mission se fait exclusivement via Sèvizi, par mobile money (Flooz ou Mixx by
+          Yas), via un paiement sécurisé traité par FedaPay — les paiements en espèces ne sont
           pas acceptés. Le client règle le prix affiché au moment de l'acceptation de l'offre ; ce montant
           est perçu par Sèvizi, qui prélève une commission avant de reverser le solde au prestataire selon les modalités
           communiquées séparément. La commission est de 0% jusqu'au 4 janvier 2027, puis de 5% (3,5% pour

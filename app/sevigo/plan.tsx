@@ -1,37 +1,28 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, Pressable, ActivityIndicator, Platform, Linking, AppState } from 'react-native';
+import React, { useCallback, useEffect, useState } from 'react';
+import { View, Text, StyleSheet, ScrollView, Pressable, ActivityIndicator, Platform, AppState } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useLocalSearchParams, useFocusEffect } from 'expo-router';
-import * as ExpoLinking from 'expo-linking';
+import { useFocusEffect } from 'expo-router';
 import { Check, FileText, BarChart3, Store } from 'lucide-react-native';
 import { colors, text, radii, spacing, shadow } from '../../src/theme/tokens';
 import { Button } from '../../src/components/Button';
 import { alert } from '../../src/lib/alert';
-import { fetchSevigoUsage, setSevigoPlan, createSevigoPlanPayment } from '../../src/lib/sevigo/api';
+import { fetchSevigoUsage, setSevigoPlan } from '../../src/lib/sevigo/api';
+import { paySevigoPlan } from '../../src/lib/payments';
+import { MobileMoneySheet } from '../../src/components/MobileMoneySheet';
 import { SEVIGO_PLANS, planById } from '../../src/lib/sevigo/types';
 import type { SevigoPlanId, SevigoUsage } from '../../src/lib/sevigo/types';
 import { reportError } from '../../src/lib/reportError';
 
 import { tr, locale } from '../../src/i18n';
-function buildRedirectUrl(status: 'return' | 'cancel'): string {
-  const query = `payment=${status}`;
-  if (Platform.OS === 'web' && typeof window !== 'undefined') {
-    return `${window.location.origin}/sevigo/plan?${query}`;
-  }
-  return ExpoLinking.createURL('/sevigo/plan', { queryParams: { payment: status } });
-}
-
 export default function SevigoPlanScreen() {
-  const { payment: paymentParam } = useLocalSearchParams<{ payment?: string }>();
   const [usage, setUsage] = useState<SevigoUsage | null>(null);
   const currentPlan: SevigoPlanId = usage?.planId ?? 'payg';
   const setCurrentPlan = (planId: SevigoPlanId) => setUsage(u => ({ ...(u ?? { cycleStart: '', invoicesThisCycle: 0, expiresAt: null, source: 'paid' as const }), planId }));
-  const startExpiry = useRef<string | null | undefined>(undefined);
   const [cycle, setCycle] = useState<'monthly' | 'annual'>('monthly');
   const [loading, setLoading] = useState(true);
   const [switching, setSwitching] = useState<SevigoPlanId | null>(null);
-  const [verifying, setVerifying] = useState(false);
-  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  // The plan being paid for and its amount; opens the sheet.
+  const [toPay, setToPay] = useState<{ planId: Exclude<SevigoPlanId, 'payg'>; amount: number } | null>(null);
 
   const [failed, setFailed] = useState(false);
 
@@ -47,29 +38,6 @@ export default function SevigoPlanScreen() {
     const sub = AppState.addEventListener('change', state => { if (state === 'active') load(); });
     return () => sub.remove();
   }, [load]);
-
-  // Coming back from PayDunya's checkout after paying a plan's monthly fee —
-  // poll for the webhook to confirm and actually switch the plan.
-  useEffect(() => {
-    if (paymentParam !== 'return') return;
-    setVerifying(true);
-    let attempts = 0;
-    startExpiry.current = usage?.expiresAt ?? null;
-    pollRef.current = setInterval(async () => {
-      attempts += 1;
-      const u = await fetchSevigoUsage().catch(() => null);
-      // Done once a paid plan is active and, for a renewal, its end date moved.
-      if (u && u.planId !== 'payg' && (u.expiresAt !== startExpiry.current || startExpiry.current === null)) {
-        setUsage(u);
-        setVerifying(false);
-        if (pollRef.current) clearInterval(pollRef.current);
-      } else if (attempts >= 10) {
-        setVerifying(false);
-        if (pollRef.current) clearInterval(pollRef.current);
-      }
-    }, 3000);
-    return () => { if (pollRef.current) clearInterval(pollRef.current); };
-  }, [paymentParam]);
 
   async function choose(planId: SevigoPlanId) {
     if (planId === currentPlan && !(planId !== 'payg' && usage?.expiresAt)) return;
@@ -88,20 +56,11 @@ export default function SevigoPlanScreen() {
     }
     setSwitching(planId);
     try {
-      // Paid plan — must pay the monthly fee first; the plan only actually
-      // changes once sevigo-plan-payment-webhook confirms it.
-      const result = await createSevigoPlanPayment(planId, buildRedirectUrl('return'), buildRedirectUrl('cancel'), cycle);
-      // Referral credit fully covered the fee — no PayDunya round-trip
-      // needed, the plan already switched server-side.
-      if ('confirmed' in result) {
-        setCurrentPlan(planId);
-        return;
-      }
-      if (Platform.OS === 'web') {
-        window.location.href = result.invoiceUrl;
-        return;
-      }
-      await Linking.openURL(result.invoiceUrl);
+      // A paid plan only changes once its payment is confirmed. Referral
+      // credit covering it all switches it at once.
+      const result = await paySevigoPlan(planId, cycle);
+      if ('confirmed' in result) { load(); return; }
+      setToPay({ planId, amount: result.amount });
     } catch (e: any) {
       alert(tr('Erreur'), e.message ?? tr('Échec du changement de formule.'));
     } finally {
@@ -116,12 +75,6 @@ export default function SevigoPlanScreen() {
         <Text style={[text.body, { color: colors.textMuted }]}>
           {tr("Passez à une formule payante à tout moment — l'abonnement est réglé et prend effet dès confirmation du paiement.")}</Text>
 
-        {verifying && (
-          <View style={styles.verifyingBanner}>
-            <ActivityIndicator size="small" color={colors.vert} />
-            <Text style={[text.small, { color: colors.vertDark }]}>{tr('Vérification du paiement…')}</Text>
-          </View>
-        )}
 
         {failed && (
           <Pressable style={styles.errorBox} onPress={load}>
@@ -184,7 +137,7 @@ export default function SevigoPlanScreen() {
                     />
                     <Feature
                       icon={<BarChart3 size={14} color={colors.textMuted} />}
-                      text={tr('Commission : {v0}%', { v0: Math.round(plan.paydunyaFeePct * 100) })}
+                      text={tr('Commission : {v0}%', { v0: Math.round(plan.onlineFeePct * 100) })}
                     />
                     {plan.hasReports && <Feature icon={<BarChart3 size={14} color={colors.textMuted} />} text={tr('Rapports & analyses')} />}
                     {plan.hasPos && <Feature icon={<Store size={14} color={colors.textMuted} />} text={tr('Caisse (POS) & gestion de stock')} />}
@@ -204,6 +157,14 @@ export default function SevigoPlanScreen() {
           </View>
         )}
       </ScrollView>
+      <MobileMoneySheet
+        visible={toPay !== null}
+        title={toPay ? tr('Formule {plan}', { plan: planById(toPay.planId).label }) : ''}
+        amount={toPay?.amount ?? 0}
+        start={payer => paySevigoPlan(toPay!.planId, cycle, payer)}
+        onPaid={() => { setToPay(null); load(); }}
+        onClose={() => { setToPay(null); load(); }}
+      />
     </SafeAreaView>
   );
 }
@@ -220,7 +181,6 @@ function Feature({ icon, text: label }: { icon: React.ReactNode; text: string })
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.creme },
   scroll: { padding: spacing.xl, paddingBottom: spacing.xxxl, gap: spacing.sm },
-  verifyingBanner: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, backgroundColor: colors.surface, borderRadius: radii.md, padding: spacing.md, marginTop: spacing.md },
   cycleRow: { flexDirection: 'row', gap: spacing.xs, marginTop: spacing.md },
   cycleChip: { paddingHorizontal: spacing.md, paddingVertical: 7, borderRadius: radii.pill, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.white },
   cycleChipOn: { backgroundColor: colors.vert, borderColor: colors.vert },

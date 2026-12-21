@@ -1,16 +1,14 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  View, Text, StyleSheet, ScrollView, Pressable, TextInput, Platform, Linking, KeyboardAvoidingView, Image,
+  View, Text, StyleSheet, ScrollView, Pressable, TextInput, KeyboardAvoidingView, Image,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
-import * as ExpoLinking from 'expo-linking';
 import { ArrowLeft, Plus, Trash2, Check, Camera, Users } from 'lucide-react-native';
 import { colors, text, radii, spacing, shadow } from '../../src/theme/tokens';
 import { Button } from '../../src/components/Button';
 import {
-  fetchSevigoBusinessProfile, saveSevigoBusinessProfile, fetchSevigoUsage,
-  createSevigoInvoicePayment, createSevigoInvoice, createSevigoGenerationFeePayment,
+  fetchSevigoBusinessProfile, saveSevigoBusinessProfile, createSevigoInvoice,
 } from '../../src/lib/sevigo/api';
 import { uploadDocument } from '../../src/lib/api';
 import { pickFile } from '../../src/lib/pickFile';
@@ -63,14 +61,6 @@ function dueInDays(days: number): Date {
 
 function newLine(): DraftLine {
   return { id: `l${Date.now()}${Math.random()}`, description: '', quantity: '1', unitPrice: '' };
-}
-
-function buildRedirectUrl(status: 'return' | 'cancel', invoiceId: string): string {
-  const query = `feepayment=${status}`;
-  if (Platform.OS === 'web' && typeof window !== 'undefined') {
-    return `${window.location.origin}/sevigo/invoice/${invoiceId}?${query}`;
-  }
-  return ExpoLinking.createURL(`/sevigo/invoice/${invoiceId}`, { queryParams: { feepayment: status } });
 }
 
 export default function NewInvoice() {
@@ -211,37 +201,11 @@ export default function NewInvoice() {
         dueDate: dueDate?.toISOString() ?? null,
       });
 
-      if (invoice.status === 'pending_fee') {
-        // A generation fee applies (pay-as-you-go, or plan quota exceeded) —
-        // the invoice stays locked until this is paid, so nothing exists yet
-        // to print/email/screenshot.
-        let result: Awaited<ReturnType<typeof createSevigoGenerationFeePayment>>;
-        try {
-          result = await createSevigoGenerationFeePayment(
-            invoice.id, buildRedirectUrl('return', invoice.id), buildRedirectUrl('cancel', invoice.id),
-          );
-        } catch (e) {
-          // The invoice exists: open it (locked, with its pay button) so that
-          // pressing "Créer" again doesn't make a second one.
-          reportError(e);
-          router.replace({ pathname: '/sevigo/invoice/[id]', params: { id: invoice.id, created: '1' } });
-          return;
-        }
-        // Referral credit fully covered the fee — already unlocked server-side.
-        if ('confirmed' in result) {
-          router.replace({ pathname: '/sevigo/invoice/[id]', params: { id: invoice.id, created: '1' } });
-          return;
-        }
-        if (Platform.OS === 'web') {
-          window.location.href = result.invoiceUrl;
-          return;
-        }
-        await Linking.openURL(result.invoiceUrl);
-        router.replace({ pathname: '/sevigo/invoice/[id]', params: { id: invoice.id, created: '1' } });
-        return;
-      }
-
-      router.replace({ pathname: '/sevigo/invoice/[id]', params: { id: invoice.id, created: '1' } });
+      // A generation fee locks the invoice until paid: it opens on the payment.
+      router.replace({
+        pathname: '/sevigo/invoice/[id]',
+        params: { id: invoice.id, created: '1', ...(invoice.status === 'pending_fee' ? { pay: '1' } : {}) },
+      });
     } catch (e: any) {
       setError(e.message ?? tr('Échec de la création de la facture.'));
     } finally {

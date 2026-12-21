@@ -18,7 +18,7 @@ export const COMMISSION_RATE_PRO = 0.07;
 
 // Promo: zero commission for every provider (free or Pro) until this date —
 // keep in sync with the same constant in
-// supabase/functions/paydunya-create-job-invoice/index.ts (a Deno Edge
+// supabase/functions/fedapay-pay/index.ts (a Deno Edge
 // Function can't import from here, so it's duplicated there).
 export const COMMISSION_FREE_UNTIL = new Date('2027-01-04T00:00:00Z');
 

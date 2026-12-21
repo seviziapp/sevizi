@@ -139,10 +139,9 @@ export async function saveClientDetails(input: { firstName: string; lastName: st
 export async function saveProviderDetails(input: {
   companyName: string; firstName: string; lastName: string; category: ServiceCategory; phone: string; email: string; bio?: string;
   tier?: 'free' | 'pro'; // chosen on the sign-up tier picker — 'pro' just means
-  // "kick off PayDunya checkout right after this call" (see provider-details.tsx);
-  // the row itself is always created as 'free' here. Only the PayDunya webhook
-  // (createProSubscriptionInvoice / paydunya-webhook) can actually grant Pro —
-  // enforced DB-side by trg_protect_provider_tier, not just by this function.
+  // "go to the Pro payment next" (see provider-details.tsx); the row itself is
+  // always created as 'free' here. Only a confirmed FedaPay payment can grant
+  // Pro — enforced DB-side by trg_protect_provider_tier.
   referralCode?: string;
 }): Promise<void> {
   const user = await currentUser();
@@ -165,7 +164,13 @@ export async function saveProviderDetails(input: {
       user_id: user.id, name: input.companyName, category: input.category,
       bio: input.bio ?? null, geo: `POINT(${LOME.lng} ${LOME.lat})`,
     });
-    if (error) throw error;
+    // 23505: a second tap already created it (one_provider_per_user). Update that one.
+    if (error?.code === '23505') {
+      const { error: uErr } = await supabase.from('providers').update({
+        name: input.companyName, category: input.category, bio: input.bio ?? null,
+      }).eq('user_id', user.id);
+      if (uErr) throw uErr;
+    } else if (error) throw error;
   }
 
   // 2) Owner identity on the profile — full set, else base columns.

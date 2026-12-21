@@ -63,9 +63,10 @@ function SevizPrivacy() {
         </Section>
 
         <Section title="5. Paiements">
-          Le règlement d'une mission se fait par mobile money ou carte bancaire, via un paiement sécurisé
-          traité par PayDunya, notre prestataire de paiement. Sèvizi ne stocke pas vos coordonnées
-          bancaires ; elles sont saisies directement sur la page de paiement sécurisée de PayDunya.
+          Le règlement d'une mission se fait par mobile money (Flooz ou Mixx by Yas), via FedaPay, notre
+          prestataire de paiement. Pour lancer un paiement, nous lui transmettons le numéro mobile
+          money que vous indiquez et le montant ; vous validez ensuite le paiement sur votre téléphone avec
+          votre code secret, que Sèvizi ne voit jamais.
         </Section>
 
         <Section title="6. Conservation et suppression">
@@ -102,7 +103,7 @@ function SevigoPrivacy() {
     [tr('1. Qui nous sommes'), tr("Sèvi Go est une application de facturation, de caisse et de gestion de stock pour commerçants et artisans, publiée et exploitée par {dev} (« nous »). Cette politique explique quelles données Sèvi Go collecte et comment elles sont utilisées. Contact : {mail}.", { dev: DEVELOPER_NAME, mail: SUPPORT_EMAIL })],
     [tr('2. Données que nous collectons'), tr("Votre compte : adresse e-mail (ou compte Google), nom. Votre entreprise : nom, logo, adresse, téléphone et e-mail de contact. Les données que vous saisissez pour travailler : vos clients (nom, téléphone, e-mail, notes), vos factures, vos ventes en caisse, vos produits et votre stock, ainsi que vos demandes de retrait (numéro de mobile money). Données techniques : type d'appareil, rapports d'erreurs et statistiques d'usage, y compris des enregistrements anonymisés de l'écran de l'application (les champs de saisie sont masqués). Sèvi Go n'utilise pas votre position et n'accède pas à vos contacts.")],
     [tr('3. Comment nous utilisons ces données'), tr("Uniquement pour faire fonctionner Sèvi Go : créer et envoyer vos factures et reçus, tenir votre liste de clients et votre stock, produire vos rapports, traiter les paiements et retraits, assurer la sécurité du compte, corriger les erreurs et améliorer l'application. Nous ne vendons pas vos données et ne les utilisons pas pour de la publicité.")],
-    [tr('4. Partage des données'), tr("Vos données ne sont visibles que depuis votre compte. Elles sont traitées par nos prestataires techniques : Supabase (hébergement, base de données et connexion), PayDunya (paiements par mobile money et carte : vos coordonnées bancaires ne passent jamais par nos serveurs), Resend (envoi d'e-mails), Google (connexion avec Google), Sentry (rapports d'erreurs) et PostHog (statistiques d'usage). Les informations d'un client que vous enregistrez restent sous votre responsabilité : informez vos clients de leur utilisation.")],
+    [tr('4. Partage des données'), tr("Vos données ne sont visibles que depuis votre compte. Elles sont traitées par nos prestataires techniques : Supabase (hébergement, base de données et connexion), FedaPay (paiements par mobile money : nous lui transmettons le numéro de paiement et le montant, jamais votre code secret), Resend (envoi d'e-mails), Google (connexion avec Google), Sentry (rapports d'erreurs) et PostHog (statistiques d'usage). Les informations d'un client que vous enregistrez restent sous votre responsabilité : informez vos clients de leur utilisation.")],
     [tr('5. Conservation et suppression'), tr("Vos données sont conservées tant que votre compte est actif. Vous pouvez supprimer votre compte et vos données à tout moment, depuis l'application ou depuis la page de suppression de compte. La suppression est définitive. Certaines traces comptables des paiements peuvent être conservées de façon anonymisée pour nos obligations légales.")],
     [tr('6. Vos droits'), tr("Vous pouvez consulter, corriger ou supprimer vos informations depuis l'application, ou nous écrire à {mail}.", { mail: SUPPORT_EMAIL })],
     [tr('7. Nous contacter'), tr("{dev} · Sèvi Go · {mail}", { dev: DEVELOPER_NAME, mail: SUPPORT_EMAIL })],

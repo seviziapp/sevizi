@@ -221,7 +221,8 @@ export interface Notification {
   actionRoute?: string;
 }
 
-export type PaymentMethod = 'cash' | 'flooz' | 'mixx' | 'paydunya';
+// 'paydunya': jobs paid before the move to FedaPay.
+export type PaymentMethod = 'cash' | 'flooz' | 'mixx' | 'fedapay' | 'paydunya';
 
 export interface Review {
   id: string;

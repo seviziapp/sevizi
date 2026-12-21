@@ -288,14 +288,15 @@ export async function getVerificationDocUrl(pathOrUrl: string): Promise<string> 
 
 export async function approveVerification(id: string): Promise<void> {
   if (!hasSupabase) return;
-  const { data: vr } = await supabase
-    .from('verification_requests')
-    .select('provider_id, user_id, type')
-    .eq('id', id)
-    .single();
-  await supabase.from('verification_requests')
+  // Only a request still pending: two admins acting at once can't approve one
+  // the other has just rejected.
+  const { data: vr, error } = await supabase.from('verification_requests')
     .update({ status: 'approved', reviewed_at: new Date().toISOString() })
-    .eq('id', id);
+    .eq('id', id).eq('status', 'pending')
+    .select('provider_id, user_id, type')
+    .maybeSingle();
+  if (error) throw error;
+  if (!vr) throw new Error('Cette demande a déjà été traitée.');
   if (vr?.type === 'client' && vr.user_id) {
     await supabase.from('profiles').update({ verified: true }).eq('id', vr.user_id);
   } else if (vr?.provider_id) {
@@ -305,7 +306,11 @@ export async function approveVerification(id: string): Promise<void> {
 
 export async function rejectVerification(id: string): Promise<void> {
   if (!hasSupabase) return;
-  await supabase.from('verification_requests').update({ status: 'rejected', reviewed_at: new Date().toISOString() }).eq('id', id);
+  const { data, error } = await supabase.from('verification_requests')
+    .update({ status: 'rejected', reviewed_at: new Date().toISOString() })
+    .eq('id', id).eq('status', 'pending').select('id');
+  if (error) throw error;
+  if (!data?.length) throw new Error('Cette demande a déjà été traitée.');
 }
 
 // ---- ADMIN: withdrawal requests ----
@@ -325,11 +330,13 @@ export async function fetchWithdrawalRequests(): Promise<WithdrawalRequest[]> {
 
 export async function markWithdrawalSent(id: string): Promise<void> {
   if (!hasSupabase) return;
-  const { error } = await supabase
+  // Only once: a second admin marking it at the same moment is told it's done.
+  const { data, error } = await supabase
     .from('withdrawal_requests')
     .update({ status: 'sent', resolved_at: new Date().toISOString() })
-    .eq('id', id);
+    .eq('id', id).eq('status', 'pending').select('id');
   if (error) throw error;
+  if (!data?.length) throw new Error('Ce retrait a déjà été traité.');
 }
 
 export async function fetchDisputes(): Promise<Dispute[]> {
@@ -419,8 +426,10 @@ export async function fetchOpenRequestsAdmin(): Promise<AdminOpenRequest[]> {
 // "demandes ouvertes".
 export async function adminCloseRequest(id: string, status: 'annulee' | 'terminee'): Promise<void> {
   if (!hasSupabase) return;
-  const { error } = await supabase.from('requests').update({ status }).eq('id', id);
+  // Only while still open: a client accepting an offer at the same moment wins.
+  const { data, error } = await supabase.from('requests').update({ status }).eq('id', id).eq('status', 'ouverte').select('id');
   if (error) throw error;
+  if (!data?.length) throw new Error("Cette demande n'est plus ouverte : une offre a peut-être été acceptée.");
 }
 
 // ---- ADMIN: activity feed ----

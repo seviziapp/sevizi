@@ -1,4 +1,4 @@
-// Sèvizi — provider-facing API: Sèvizi Pro subscription checkout, stats,
+// Sèvizi — provider-facing API: stats,
 // browsing/bidding on requests, and the wallet/withdrawal flow. Split out
 // of the former monolithic api.ts (Phase 1); every function body is
 // unchanged.
@@ -8,46 +8,6 @@ import { LOME, hasSupabase, currentUser } from './shared';
 import { reportError } from '../reportError';
 
 import { tr } from '../../i18n';
-// Starts a real PayDunya checkout for the Sèvizi Pro monthly subscription.
-// Returns the hosted checkout page URL to open (mobile money / card) — the
-// provider is only actually flipped to Pro once PayDunya confirms payment
-// and the paydunya-webhook Edge Function processes it (see
-// supabase/migration_paydunya.sql for why this can't happen client-side).
-export async function createProSubscriptionInvoice(returnUrl: string, cancelUrl: string, discountCode?: string): Promise<{ invoiceUrl: string }> {
-  if (!hasSupabase) throw new Error(tr('Paiement indisponible en mode démo'));
-  const { data, error } = await supabase.functions.invoke('paydunya-create-invoice', {
-    body: { returnUrl, cancelUrl, discountCode: discountCode?.trim() || undefined },
-  });
-  if (error) {
-    // On a non-2xx response, supabase-js only gives a generic "Edge Function
-    // returned a non-2xx status code" — the real reason is in the response
-    // body (context), which we set ourselves in the function's catch block.
-    const context = (error as any)?.context;
-    let bodyMessage: string | undefined;
-    if (context && typeof context.json === 'function') {
-      try {
-        const body = await context.json();
-        bodyMessage = body?.error;
-      } catch { /* body wasn't JSON — fall through to the generic error */ }
-    }
-    throw new Error(bodyMessage ?? error.message);
-  }
-  if (data?.error) throw new Error(data.error);
-  return data;
-}
-
-// Latest Pro payment attempt for the current provider, for the upgrade
-// screen to show "vérification du paiement…" after returning from checkout.
-export async function fetchLatestProPayment(): Promise<{ status: string } | null> {
-  if (!hasSupabase) return null;
-  const user = await currentUser();
-  if (!user) return null;
-  const { data } = await supabase
-    .from('pro_payments').select('status').eq('user_id', user.id)
-    .order('created_at', { ascending: false }).limit(1).maybeSingle();
-  return data ?? null;
-}
-
 export async function fetchProviderStats(): Promise<ProviderStats> {
   const empty: ProviderStats = { openRequests: 0, sentOffers: 0, completedJobs: 0, rating: 0, earnings: 0, responseRate: 0 };
   if (!hasSupabase) return empty;

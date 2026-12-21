@@ -49,26 +49,33 @@ export async function fetchProducts(includeArchived = false): Promise<SevigoProd
   return (data ?? []).map(mapProduct);
 }
 
+// `stock` is only written when it is given: editing a product's name or price
+// must not put back the stock it had when the form opened.
 export async function saveProduct(input: {
-  id?: string; name: string; price: number; stock: number; lowStockThreshold: number; photoUrl?: string | null;
+  id?: string; name: string; price: number; stock?: number; lowStockThreshold: number; photoUrl?: string | null;
 }): Promise<void> {
   if (!hasSupabase) return;
   const user = await currentUser();
   if (!user) throw new Error(tr('Non connecté'));
-  const row = {
-    name: input.name.trim(), price: Math.round(input.price), stock: Math.round(input.stock),
+  const row: Record<string, unknown> = {
+    name: input.name.trim(), price: Math.round(input.price),
     low_stock_threshold: Math.round(input.lowStockThreshold), photo_url: input.photoUrl ?? null,
   };
+  if (input.stock !== undefined || !input.id) row.stock = Math.round(input.stock ?? 0);
   const { error } = input.id
     ? await supabase.from('sevigo_products').update(row).eq('id', input.id)
     : await supabase.from('sevigo_products').insert({ ...row, user_id: user.id });
   if (error) throw new Error(error.message);
 }
 
-export async function adjustStock(productId: string, newStock: number): Promise<void> {
-  if (!hasSupabase) return;
-  const { error } = await supabase.from('sevigo_products').update({ stock: Math.max(0, Math.round(newStock)) }).eq('id', productId);
+// Adds to the stock in place (sevigo_adjust_stock) and returns the new count:
+// writing a number worked out from what the screen loaded would wipe out a
+// sale made in between.
+export async function adjustStock(productId: string, delta: number): Promise<number | null> {
+  if (!hasSupabase) return null;
+  const { data, error } = await supabase.rpc('sevigo_adjust_stock', { p_product_id: productId, p_delta: Math.round(delta) });
   if (error) throw new Error(error.message);
+  return typeof data === 'number' ? data : null;
 }
 
 // Archived products drop out of the till and stock list but stay in past sales.

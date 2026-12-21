@@ -58,7 +58,7 @@ function planFeatures(p: (typeof SEVIGO_PLANS)[number]): string[] {
   if (p.includedInvoices === null) out.push(tr('Factures illimitées'));
   else if (p.id === 'payg') out.push(tr('3 factures offertes par mois, puis 500 F'));
   else out.push(tr('{n} factures incluses, puis {fee} F', { n: p.includedInvoices, fee: p.extraInvoiceFee }));
-  out.push(tr('Commission sur paiement en ligne : {pct}%', { pct: Math.round(p.paydunyaFeePct * 100) }));
+  out.push(tr('Commission sur paiement en ligne : {pct}%', { pct: Math.round(p.onlineFeePct * 100) }));
   if (p.hasReports) out.push(tr('Rapports et analyses'));
   if (p.hasPos) out.push(tr('Caisse (POS) et gestion de stock'));
   return out;

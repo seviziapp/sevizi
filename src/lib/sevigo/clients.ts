@@ -61,12 +61,15 @@ export async function saveClient(input: {
 // Reuses an existing saved client with the same name (and phone, when both
 // have one) instead of creating a duplicate each time the same person is
 // invoiced.
+// Same name (and phone, when both have one) is the same client. Finding and
+// creating happen in one locked call, so two invoices saved at once don't
+// make two copies.
 export async function findOrCreateClient(input: { name: string; phone?: string; email?: string }): Promise<SevigoClient> {
-  const name = input.name.trim().toLowerCase();
-  const phone = (input.phone ?? '').replace(/\s/g, '');
-  const existing = (await fetchClients()).find(c =>
-    c.name.trim().toLowerCase() === name && (!phone || !c.phone || c.phone.replace(/\s/g, '') === phone));
-  return existing ?? saveClient(input);
+  const { data, error } = await supabase.rpc('sevigo_find_or_create_client', {
+    p_name: input.name, p_phone: input.phone ?? null, p_email: input.email ?? null,
+  });
+  if (error) throw new Error(error.message);
+  return mapClient(data);
 }
 
 export async function deleteClient(id: string): Promise<void> {

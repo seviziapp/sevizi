@@ -118,7 +118,7 @@ export default function AdminSevigoScreen() {
               <Text style={[text.label, { color: colors.textMutedDark }]}>REVENUS SÈVI GO</Text>
               <Text style={[text.h1, { color: colors.textOnDark, marginTop: 4 }]}>{fmt(revenue)}</Text>
               <Text style={[text.small, { color: colors.textMutedDark, marginTop: spacing.xs }]}>
-                Formules, frais de facture et commission réellement encaissés via PayDunya.
+                Formules, frais de facture et commission réellement encaissés par mobile money (FedaPay).
               </Text>
             </View>
 

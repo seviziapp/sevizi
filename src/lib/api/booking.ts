@@ -112,14 +112,9 @@ export async function saveMyAvailability(slots: { dayOfWeek: number; startTime: 
   if (!hasSupabase) return;
   const user = await currentUser();
   if (!user) throw new Error(tr('Non connecté'));
-  const { data: providerRows } = await supabase.from('providers').select('id').eq('user_id', user.id).limit(1);
-  const providerId = providerRows?.[0]?.id;
-  if (!providerId) throw new Error(tr('Profil prestataire introuvable'));
-  await supabase.from('provider_availability').delete().eq('provider_id', providerId);
-  if (slots.length === 0) return;
-  const { error } = await supabase.from('provider_availability').insert(
-    slots.map(s => ({ provider_id: providerId, day_of_week: s.dayOfWeek, start_time: s.startTime, end_time: s.endTime }))
-  );
+  // Replaced in one transaction under a lock on the provider (replace_my_availability):
+  // two saves at once used to leave both sets of hours.
+  const { error } = await supabase.rpc('replace_my_availability', { p_slots: slots });
   if (error) throw error;
 }
 
@@ -166,35 +161,6 @@ export async function fetchAvailableSlots(providerId: string, service: ProviderS
     }
   }
   return slots;
-}
-
-// Books a slot. For a zero-deposit service the appointment is confirmed
-// immediately (no invoiceUrl returned); otherwise open invoiceUrl for the
-// client to pay the deposit via PayDunya.
-export async function createAppointmentInvoice(input: { serviceId: string; startsAt: string; returnUrl: string; cancelUrl: string }): Promise<{ appointmentId: string; invoiceUrl?: string; confirmed?: boolean }> {
-  if (!hasSupabase) throw new Error(tr('Réservation indisponible en mode démo'));
-  const { data, error } = await supabase.functions.invoke('paydunya-create-appointment-invoice', {
-    body: input,
-  });
-  if (error) {
-    const context = (error as any)?.context;
-    let bodyMessage: string | undefined;
-    if (context && typeof context.json === 'function') {
-      try {
-        const body = await context.json();
-        bodyMessage = body?.error;
-      } catch { /* body wasn't JSON — fall through to the generic error */ }
-    }
-    throw new Error(bodyMessage ?? error.message);
-  }
-  if (data?.error) throw new Error(data.error);
-  return data;
-}
-
-export async function fetchAppointmentDepositStatus(appointmentId: string): Promise<Appointment['depositStatus']> {
-  if (!hasSupabase) return 'none';
-  const { data } = await supabase.from('appointments').select('deposit_status').eq('id', appointmentId).single();
-  return (data?.deposit_status as any) ?? 'none';
 }
 
 function mapAppointment(a: any): Appointment {

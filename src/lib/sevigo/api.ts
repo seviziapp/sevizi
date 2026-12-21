@@ -7,27 +7,11 @@ import { supabase } from '../supabase';
 import { hasSupabase, currentUser } from '../api/shared';
 import {
   SevigoInvoice, SevigoLineItem, SevigoBusinessProfile, SevigoUsage,
-  SevigoPlanId, SevigoInvoiceTemplate, computeInvoiceTotals, planById, invoiceFeeForUsage, currentInvoiceStatus,
+  SevigoPlanId, SevigoInvoiceTemplate, computeInvoiceTotals, currentInvoiceStatus,
 } from './types';
 
 import { tr } from '../../i18n';
 const TABLE_MISSING = '42P01';
-
-// On a non-2xx response supabase-js only says "Edge Function returned a non-2xx
-// status code"; the real reason is in the response body.
-async function invokeFunction<T>(name: string, body: Record<string, unknown>): Promise<T> {
-  const { data, error } = await supabase.functions.invoke(name, { body });
-  if (error) {
-    const context = (error as any)?.context;
-    let bodyMessage: string | undefined;
-    if (context && typeof context.json === 'function') {
-      try { bodyMessage = (await context.json())?.error; } catch { /* fall through */ }
-    }
-    throw new Error(bodyMessage ?? error.message);
-  }
-  if (data?.error) throw new Error(data.error);
-  return data as T;
-}
 
 function isTableMissing(error: any): boolean {
   return error?.code === TABLE_MISSING;
@@ -73,7 +57,7 @@ function mapInvoiceRow(row: any, items: any[]): SevigoInvoice {
     subtotal: row.subtotal,
     total: row.total,
     status: currentInvoiceStatus(row.status, row.due_date),
-    generationFee: row.status === 'pending_fee' ? (fees[0]?.amount ?? undefined) : undefined,
+    generationFee: row.status === 'pending_fee' ? (row.generation_fee ?? fees[0]?.amount ?? undefined) : undefined,
     template: row.template,
     createdAt: row.created_at,
     dueDate: row.due_date,
@@ -109,10 +93,9 @@ export async function fetchSevigoUsage(): Promise<SevigoUsage> {
   };
 }
 
-// Switches to Pay As You Go — free, so it applies instantly. Switching to a
-// paid plan (Starter/Growth/Unlimited) must go through
-// createSevigoPlanPayment instead: it only takes effect once PayDunya
-// confirms the monthly fee via sevigo-plan-payment-webhook.
+// Switches to Pay As You Go — free, so it applies instantly. A paid plan goes
+// through paySevigoPlan (src/lib/payments.ts) and only takes effect once its
+// payment is confirmed.
 export async function setSevigoPlan(planId: 'payg'): Promise<void> {
   if (!hasSupabase) return;
   const user = await currentUser();
@@ -121,15 +104,6 @@ export async function setSevigoPlan(planId: 'payg'): Promise<void> {
     .from('sevigo_subscriptions')
     .upsert({ user_id: user.id, plan_id: planId }, { onConflict: 'user_id' });
   if (error) throw error;
-}
-
-// Requests a PayDunya payment link for a paid plan's monthly fee. The plan
-// doesn't change until the webhook confirms payment — the caller should
-// redirect to invoiceUrl and poll fetchSevigoUsage() on return.
-// A payment fully covered by referral credit skips PayDunya entirely and
-// returns { confirmed: true } instead — see sevigo-create-plan-payment.
-export async function createSevigoPlanPayment(planId: Exclude<SevigoPlanId, 'payg'>, returnUrl: string, cancelUrl: string, cycle: 'monthly' | 'annual' = 'monthly'): Promise<{ invoiceUrl: string; fee: number } | { confirmed: true }> {
-  return invokeFunction('sevigo-create-plan-payment', { planId, returnUrl, cancelUrl, cycle });
 }
 
 export async function fetchSevigoBusinessProfile(): Promise<SevigoBusinessProfile | null> {
@@ -167,12 +141,13 @@ export async function saveSevigoBusinessProfile(patch: Partial<SevigoBusinessPro
   if (patch.contactEmail !== undefined) row.contact_email = patch.contactEmail || null;
   if (patch.contactPhone !== undefined) row.contact_phone = patch.contactPhone || null;
   if (patch.address !== undefined) row.address = patch.address || null;
-  const { data: existing, error: readError } = await supabase
-    .from('sevigo_business_profiles').select('user_id').eq('user_id', user.id).maybeSingle();
-  if (readError) throw readError;
-  const { error } = existing
-    ? await supabase.from('sevigo_business_profiles').update(row).eq('user_id', user.id)
-    : await supabase.from('sevigo_business_profiles').insert({ user_id: user.id, business_name: tr('Mon entreprise'), ...row });
+  // Create the row if there is none (doing nothing if there is), then write the
+  // fields: two single statements, so two saves at once can't both insert.
+  const { error: insertError } = await supabase.from('sevigo_business_profiles')
+    .upsert({ user_id: user.id, business_name: patch.businessName || tr('Mon entreprise') }, { onConflict: 'user_id', ignoreDuplicates: true });
+  if (insertError) throw insertError;
+  if (Object.keys(row).length === 0) return;
+  const { error } = await supabase.from('sevigo_business_profiles').update(row).eq('user_id', user.id);
   if (error) throw error;
 }
 
@@ -220,11 +195,11 @@ export async function saveSevigoSetup(input: { fullName: string; businessName: s
     businessName: input.businessName, contactPhone: input.phone, contactEmail: input.contactEmail,
     address: input.address, logoUrl: input.logoUrl,
   });
-  const { data: existing, error: readError } = await supabase.from('profiles').select('id').eq('id', user.id).maybeSingle();
-  if (readError) throw readError;
-  const { error } = existing
-    ? await supabase.from('profiles').update({ full_name: input.fullName, phone: input.phone }).eq('id', user.id)
-    : await supabase.from('profiles').insert({ id: user.id, role: 'client', email: user.email ?? null, onboarded: false, full_name: input.fullName, phone: input.phone });
+  // Same pattern: create if missing, then update.
+  const { error: insertError } = await supabase.from('profiles')
+    .upsert({ id: user.id, role: 'client', email: user.email ?? null, onboarded: false }, { onConflict: 'id', ignoreDuplicates: true });
+  if (insertError) throw insertError;
+  const { error } = await supabase.from('profiles').update({ full_name: input.fullName, phone: input.phone }).eq('id', user.id);
   if (error) throw error;
 }
 
@@ -288,35 +263,18 @@ export async function createSevigoInvoice(input: CreateSevigoInvoiceInput): Prom
   const user = await currentUser();
   if (!user) throw new Error(tr('Non connecté'));
 
-  // Invoice number: next sequential per-user, computed client-side from the
-  // current count. A concurrent double-submit could in theory collide; low
-  // risk for a single-owner invoicing flow, and cheap to harden later with a
-  // DB sequence/trigger if it ever matters.
-  const { count } = await supabase
-    .from('sevigo_invoices')
-    .select('id', { count: 'exact', head: true })
-    .eq('user_id', user.id);
-  const number = `INV-${String((count ?? 0) + 1).padStart(4, '0')}`;
-
-  // A fee applies (pay-as-you-go, or Starter/Growth past the included
-  // count) locks the invoice as 'pending_fee' on creation — no content is
-  // shown/shared until the fee is paid (see migration_sevigo_generation_fee.sql
-  // and the two sevigo-*-generation-fee-* edge functions). This is computed
-  // from usage BEFORE this invoice, i.e. the current count === "used so far".
-  const { data: sub } = await supabase
-    .from('sevigo_subscriptions').select('plan_id, invoices_this_cycle').eq('user_id', user.id).maybeSingle();
-  const plan = planById(sub?.plan_id ?? 'payg');
-  const fee = invoiceFeeForUsage(plan, sub?.invoices_this_cycle ?? 0);
-  const initialStatus = fee > 0 ? 'pending_fee' : 'draft';
-
+  // Number, status and generation fee are set by the database in the same
+  // statement that counts the invoice (sevigo_invoice_before_insert): counted
+  // here, two invoices at once got the same number or both came out free. A
+  // fee locks the invoice as 'pending_fee' until it is paid.
   const { data: invRow, error: invErr } = await supabase
     .from('sevigo_invoices')
     .insert({
-      user_id: user.id, number,
+      user_id: user.id,
       client_name: input.clientName, client_id: input.clientId ?? null,
       client_contact: input.clientContact ?? null, client_email: input.clientEmail ?? null,
       discount_pct: input.discountPct ?? null, discount_flat: input.discountFlat ?? null,
-      subtotal, total, status: initialStatus, template: input.template,
+      subtotal, total, template: input.template,
       due_date: input.dueDate ?? null, notes: input.notes ?? null,
     })
     .select()
@@ -332,9 +290,7 @@ export async function createSevigoInvoice(input: CreateSevigoInvoiceInput): Prom
     .select();
   if (itemErr) throw itemErr;
 
-  const invoice = mapInvoiceRow(invRow, itemRows ?? []);
-  if (fee > 0) invoice.generationFee = fee;
-  return invoice;
+  return mapInvoiceRow(invRow, itemRows ?? []);
 }
 
 export async function updateSevigoInvoiceStatus(id: string, status: SevigoInvoice['status']): Promise<void> {
@@ -356,21 +312,6 @@ export async function cancelSevigoInvoice(id: string): Promise<void> {
     .select('id');
   if (error) throw error;
   if (!data?.length) throw new Error(tr('Cette facture ne peut plus être annulée : elle a déjà été payée.'));
-}
-
-// Requests a PayDunya payment link for an invoice via the sevigo-create-invoice-payment
-// edge function (splits Sèvi Go's plan-tier fee off the top before payout).
-export async function createSevigoInvoicePayment(invoiceId: string, returnUrl: string, cancelUrl: string): Promise<{ invoiceUrl: string }> {
-  return invokeFunction('sevigo-create-invoice-payment', { invoiceId, returnUrl, cancelUrl });
-}
-
-// Requests a PayDunya payment link for the invoice's generation fee (the
-// business owner pays this, not the invoice's client) — the invoice stays
-// locked in 'pending_fee' until sevigo-generation-fee-webhook confirms it.
-// A fee fully covered by referral credit skips PayDunya entirely and
-// returns { confirmed: true } instead — see sevigo-create-generation-fee-payment.
-export async function createSevigoGenerationFeePayment(invoiceId: string, returnUrl: string, cancelUrl: string): Promise<{ invoiceUrl: string; fee: number } | { confirmed: true }> {
-  return invokeFunction('sevigo-create-generation-fee-payment', { invoiceId, returnUrl, cancelUrl });
 }
 
 // ---- Wallet: money from clients paying a Sèvi Go invoice (minus Sèvi Go's

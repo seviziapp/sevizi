@@ -48,7 +48,7 @@ export default function ActiveJob() {
     setError('');
     setAdvancing(true);
     try {
-      await updateJobStatus(job.id, nextStep.key);
+      await updateJobStatus(job.id, nextStep.key, current.key);
       setStatusIdx(i => i + 1);
     } catch (e: any) {
       setError(e?.message ?? tr('Impossible de mettre à jour le statut. Réessayez.'));

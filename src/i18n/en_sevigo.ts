@@ -140,7 +140,6 @@ export const EN_SEVIGO: Record<string, string> = {
   "Réduction": "Discount",
   "Total": "Total",
   "Génération du lien…": "Generating the link…",
-  "Demander le paiement (PayDunya)": "Request payment (PayDunya)",
   "Marquer comme payée (espèces)": "Mark as paid (cash)",
   "Toutes": "All",
   "Brouillons": "Drafts",

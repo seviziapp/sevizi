@@ -1,12 +1,13 @@
-import React, { useEffect, useState, useCallback, useRef } from 'react';
-import { View, Text, StyleSheet, ScrollView, Pressable, ActivityIndicator, Platform, Linking, TextInput } from 'react-native';
+import React, { useEffect, useState, useCallback } from 'react';
+import { View, Text, StyleSheet, ScrollView, Pressable, ActivityIndicator, TextInput } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import * as ExpoLinking from 'expo-linking';
-import { ArrowLeft, Check, Crown, ShieldCheck, Clock } from 'lucide-react-native';
+import { useRouter, useFocusEffect } from 'expo-router';
+import { ArrowLeft, Check, Crown, ShieldCheck } from 'lucide-react-native';
 import { colors, text, radii, spacing, shadow } from '../../src/theme/tokens';
 import { Button } from '../../src/components/Button';
-import { fetchMyProviderProfile, createProSubscriptionInvoice, fetchLatestProPayment } from '../../src/lib/api';
+import { MobileMoneySheet } from '../../src/components/MobileMoneySheet';
+import { fetchMyProviderProfile } from '../../src/lib/api';
+import { payPro } from '../../src/lib/payments';
 import { getProFeatures, PRO_MONTHLY_FEE, GALLERY_CAP_FREE, COMMISSION_RATE, COMMISSION_RATE_PRO, COMMISSION_RATE_INTRO, COMMISSION_RATE_PRO_INTRO, isCommissionIntroPeriod, pctLabel, freeTierCommissionLabel, isCommissionFreePeriod } from '../../src/lib/pricing';
 import { reportError } from '../../src/lib/reportError';
 
@@ -20,26 +21,15 @@ function getFreeFeatures(): string[] {
   ];
 }
 
-function buildRedirectUrl(status: 'return' | 'cancel'): string {
-  if (Platform.OS === 'web' && typeof window !== 'undefined') {
-    return `${window.location.origin}/provider/upgrade?payment=${status}`;
-  }
-  return ExpoLinking.createURL('/provider/upgrade', { queryParams: { payment: status } });
-}
-
 export default function UpgradeToPro() {
   const router = useRouter();
-  const { payment: paymentParam } = useLocalSearchParams<{ payment?: string }>();
   const [loading, setLoading] = useState(true);
   const [isPro, setIsPro] = useState(false);
   const [startingCheckout, setStartingCheckout] = useState(false);
-  // Set right after returning from PayDunya's checkout page — the webhook
-  // that actually grants Pro runs async, so we poll briefly instead of
-  // assuming success/failure immediately.
-  const [verifying, setVerifying] = useState(false);
   const [error, setError] = useState('');
   const [discountCode, setDiscountCode] = useState('');
-  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  // Amount to pay once the code and referral credit are applied; opens the sheet.
+  const [toPay, setToPay] = useState<number | null>(null);
 
   const load = useCallback(() => {
     return fetchMyProviderProfile().then(p => setIsPro(p?.tier === 'pro')).catch(reportError);
@@ -49,49 +39,18 @@ export default function UpgradeToPro() {
     load().finally(() => setLoading(false));
   }, [load]);
 
-  // Re-check whenever the screen regains focus (e.g. coming back from the
-  // browser tab / app after paying) so a completed payment shows up without
-  // a manual reload.
+  // A payment approved after the sheet was closed shows up on return.
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
-  useEffect(() => {
-    if (paymentParam !== 'return') return;
-    setVerifying(true);
-    let attempts = 0;
-    pollRef.current = setInterval(async () => {
-      attempts += 1;
-      const [profile, payment] = await Promise.all([fetchMyProviderProfile(), fetchLatestProPayment()]);
-      if (profile?.tier === 'pro') {
-        setIsPro(true);
-        setVerifying(false);
-        if (pollRef.current) clearInterval(pollRef.current);
-      } else if (payment?.status === 'failed' || payment?.status === 'cancelled' || attempts >= 10) {
-        setVerifying(false);
-        if (payment?.status === 'failed' || payment?.status === 'cancelled') {
-          setError(tr("Le paiement n'a pas abouti. Vous pouvez réessayer ci-dessous."));
-        }
-        if (pollRef.current) clearInterval(pollRef.current);
-      }
-    }, 3000);
-    return () => { if (pollRef.current) clearInterval(pollRef.current); };
-  }, [paymentParam]);
-
+  // Checks the code and works out the amount; a code or credit covering it
+  // all grants Pro at once.
   async function startCheckout() {
     setError('');
     setStartingCheckout(true);
     try {
-      const result: any = await createProSubscriptionInvoice(buildRedirectUrl('return'), buildRedirectUrl('cancel'), discountCode);
-      // A 100%-off code skips PayDunya entirely and grants Pro immediately
-      // (see paydunya-create-invoice) — no invoiceUrl to redirect to.
-      if (result.confirmed) {
-        setIsPro(true);
-        return;
-      }
-      if (Platform.OS === 'web') {
-        window.location.href = result.invoiceUrl;
-      } else {
-        await Linking.openURL(result.invoiceUrl);
-      }
+      const result = await payPro(discountCode);
+      if ('confirmed' in result) { setIsPro(true); return; }
+      setToPay(result.amount);
     } catch (e: any) {
       setError(e.message ?? tr('Échec du démarrage du paiement.'));
     } finally {
@@ -119,14 +78,6 @@ export default function UpgradeToPro() {
           <Text style={[text.h2, { color: colors.encre, textAlign: 'center' }]}>{tr('Vous êtes Pro')}</Text>
           <Text style={[text.body, { color: colors.textMuted, textAlign: 'center' }]}>
             {tr('Commission réduite, placement prioritaire et badge vérifié sont déjà actifs sur votre profil.')}</Text>
-        </View>
-      ) : verifying ? (
-        <View style={styles.activeWrap}>
-          <ActivityIndicator color={colors.vert} />
-          <Text style={[text.h3, { color: colors.encre, textAlign: 'center', marginTop: spacing.md }]}>
-            {tr('Vérification du paiement…')}</Text>
-          <Text style={[text.body, { color: colors.textMuted, textAlign: 'center' }]}>
-            {tr('PayDunya confirme votre paiement — cela prend quelques secondes.')}</Text>
         </View>
       ) : (
         <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
@@ -169,7 +120,7 @@ export default function UpgradeToPro() {
             <View style={styles.noteRow}>
               <ShieldCheck size={14} color={colors.textMuted} />
               <Text style={[text.label, { color: colors.textMuted, flex: 1 }]}>
-                {tr('Paiement sécurisé via PayDunya — mobile money (Flooz, T-Money) ou carte. Votre badge vérifié est activé automatiquement dès la confirmation.')}</Text>
+                {tr('Paiement par mobile money (Flooz ou Mixx by Yas) via FedaPay. Votre badge vérifié est activé dès la confirmation.')}</Text>
             </View>
           </View>
 
@@ -194,6 +145,14 @@ export default function UpgradeToPro() {
           />
         </ScrollView>
       )}
+      <MobileMoneySheet
+        visible={toPay !== null}
+        title={tr('Abonnement Sèvizi Pro')}
+        amount={toPay ?? 0}
+        start={payer => payPro(discountCode, payer)}
+        onPaid={() => { setToPay(null); setIsPro(true); }}
+        onClose={() => { setToPay(null); load(); }}
+      />
     </SafeAreaView>
   );
 }

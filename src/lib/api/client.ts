@@ -220,6 +220,13 @@ export async function acceptOffer(offerId: string): Promise<{ jobId: string; pri
   // them on the job — the provider can't read the client's profile directly.
   const { data: me } = await supabase.from('profiles').select('full_name, phone').eq('id', user.id).single();
 
+  // Take the request first, in one conditional update: of two offers accepted
+  // at the same moment, only one gets a job.
+  const { data: taken, error: rErr } = await supabase.from('requests')
+    .update({ status: 'en_cours' }).eq('id', offer.request_id).eq('status', 'ouverte').select('id');
+  if (rErr) throw rErr;
+  if (!taken?.length) throw new Error(tr('Une offre a déjà été acceptée pour cette demande.'));
+
   await supabase.from('offers').update({ accepted: true }).eq('id', offerId);
 
   const { data: job, error: jErr } = await supabase
@@ -236,44 +243,14 @@ export async function acceptOffer(offerId: string): Promise<{ jobId: string; pri
     })
     .select('id')
     .single();
-  if (jErr) throw jErr;
-
-  await supabase.from('requests').update({ status: 'en_cours' }).eq('id', offer.request_id);
+  if (jErr) {
+    // Hand the request back so another offer can still be accepted.
+    await supabase.from('offers').update({ accepted: false }).eq('id', offerId);
+    await supabase.from('requests').update({ status: 'ouverte' }).eq('id', offer.request_id).eq('status', 'en_cours');
+    throw jErr;
+  }
 
   return { jobId: job.id, price: offer.price, providerName: (offer as any).provider?.name ?? 'Prestataire' };
-}
-
-// Starts a real PayDunya checkout for a job's full price — Sèvizi collects
-// no cash; the job is only marked paid once paydunya-job-webhook confirms
-// payment with PayDunya directly (see
-// supabase/migration_paydunya_job_payments.sql for why this can't happen
-// client-side).
-export async function createJobPaymentInvoice(jobId: string, returnUrl: string, cancelUrl: string): Promise<{ invoiceUrl: string }> {
-  if (!hasSupabase) throw new Error(tr('Paiement indisponible en mode démo'));
-  const { data, error } = await supabase.functions.invoke('paydunya-create-job-invoice', {
-    body: { jobId, returnUrl, cancelUrl },
-  });
-  if (error) {
-    const context = (error as any)?.context;
-    let bodyMessage: string | undefined;
-    if (context && typeof context.json === 'function') {
-      try {
-        const body = await context.json();
-        bodyMessage = body?.error;
-      } catch { /* body wasn't JSON — fall through to the generic error */ }
-    }
-    throw new Error(bodyMessage ?? error.message);
-  }
-  if (data?.error) throw new Error(data.error);
-  return data;
-}
-
-// For the payment screen to poll after returning from PayDunya's checkout
-// (the webhook confirmation is async).
-export async function fetchJobPaymentStatus(jobId: string): Promise<'pending' | 'paid' | 'failed'> {
-  if (!hasSupabase) return 'pending';
-  const { data } = await supabase.from('jobs').select('payment_status').eq('id', jobId).single();
-  return (data?.payment_status as any) ?? 'pending';
 }
 
 export async function fetchNotifications(): Promise<Notification[]> {
@@ -353,10 +330,18 @@ export async function fetchCurrentJob(opts?: { includeCompleted?: boolean }): Pr
   };
 }
 
-export async function updateJobStatus(jobId: string, status: Job['status']): Promise<void> {
+// `from`: the status the screen showed. The update only applies if the job is
+// still there, so a step tapped on two devices isn't applied over a later one.
+export async function updateJobStatus(jobId: string, status: Job['status'], from?: Job['status']): Promise<void> {
   if (!hasSupabase) return;
-  const { data, error } = await supabase.from('jobs').update({ status }).eq('id', jobId).select('id');
+  let q = supabase.from('jobs').update({ status }).eq('id', jobId);
+  if (from) q = q.eq('status', from);
+  const { data, error } = await q.select('id');
   if (error) throw new Error(error.message);
+  if (from && (!data || data.length === 0)) {
+    const { data: now } = await supabase.from('jobs').select('status').eq('id', jobId).maybeSingle();
+    if (now) throw new Error(tr('La mission a déjà changé de statut. Rechargez la page.'));
+  }
   // RLS can silently match zero rows — surface that instead of pretending success.
   if (!data || data.length === 0) {
     throw new Error(tr('Impossible de mettre à jour la mission (accès refusé). Reconnectez-vous et réessayez.'));

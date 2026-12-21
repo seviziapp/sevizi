@@ -1,17 +1,17 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  View, Text, StyleSheet, Pressable, ScrollView, ActivityIndicator, Platform, Linking, Share, AppState,
+  View, Text, StyleSheet, Pressable, ScrollView, ActivityIndicator, Platform, Share, AppState,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
-import * as ExpoLinking from 'expo-linking';
-import { ArrowLeft, Share2, Link2, Check, Lock, Mail, Printer, Receipt, Ban, CalendarClock } from 'lucide-react-native';
+import { ArrowLeft, Share2, Smartphone, Check, Lock, Ban, CalendarClock } from 'lucide-react-native';
 import { colors, text, radii, spacing, shadow } from '../../../src/theme/tokens';
 import { Button } from '../../../src/components/Button';
+import { MobileMoneySheet } from '../../../src/components/MobileMoneySheet';
 import {
-  fetchSevigoInvoice, createSevigoInvoicePayment, updateSevigoInvoiceStatus,
-  createSevigoGenerationFeePayment, fetchSevigoBusinessProfile, cancelSevigoInvoice,
+  fetchSevigoInvoice, updateSevigoInvoiceStatus, fetchSevigoBusinessProfile, cancelSevigoInvoice,
 } from '../../../src/lib/sevigo/api';
+import { paySevigoFee, requestSevigoInvoicePayment } from '../../../src/lib/payments';
 import { computeLineTotal } from '../../../src/lib/sevigo/types';
 import type { SevigoInvoice, SevigoInvoiceStatus, SevigoBusinessProfile } from '../../../src/lib/sevigo/types';
 import { reportError } from '../../../src/lib/reportError';
@@ -30,24 +30,19 @@ const STATUS_LABEL: Record<SevigoInvoiceStatus, { label: string; color: string }
   cancelled: { get label() { return tr('Annulée'); }, color: colors.textMuted },
 };
 
-function buildRedirectUrl(kind: 'payment' | 'feepayment', status: 'return' | 'cancel', invoiceId: string): string {
-  const query = `${kind}=${status}`;
-  if (Platform.OS === 'web' && typeof window !== 'undefined') {
-    return `${window.location.origin}/sevigo/invoice/${invoiceId}?${query}`;
-  }
-  return ExpoLinking.createURL(`/sevigo/invoice/${invoiceId}`, { queryParams: { [kind]: status } });
-}
-
 export default function InvoiceDetail() {
   const router = useRouter();
-  const { id, payment: paymentParam, feepayment: feePaymentParam, created } = useLocalSearchParams<{ id: string; payment?: string; feepayment?: string; created?: string }>();
+  // pay: just created and locked, so open straight on paying its fee.
+  const { id, created, pay } = useLocalSearchParams<{ id: string; created?: string; pay?: string }>();
   const [invoice, setInvoice] = useState<SevigoInvoice | null>(null);
   const [biz, setBiz] = useState<SevigoBusinessProfile | null>(null);
   const [loading, setLoading] = useState(true);
-  const [requestingLink, setRequestingLink] = useState(false);
+  const [requestingPayment, setRequestingPayment] = useState(false);
   const [unlocking, setUnlocking] = useState(false);
-  const [verifying, setVerifying] = useState(false);
-  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  // What the mobile money sheet is collecting: the fee (from the business) or
+  // the invoice total (from its client).
+  const [sheet, setSheet] = useState<{ kind: 'fee' | 'invoice'; amount: number } | null>(null);
+  const autoPayDone = useRef(false);
 
   function load() {
     if (!id) return;
@@ -61,53 +56,21 @@ export default function InvoiceDetail() {
   // Just created: going back to the now-empty form makes no sense, so go to the list.
   const goBack = () => (created ? router.replace('/sevigo/invoices') : sevigoBack(router));
 
-  // Paying happens in the browser on Android. Coming back to the app must show
-  // the result, otherwise a paid invoice still looks locked and could be paid twice.
+  // A client may approve their payment while the app is in the background.
   useEffect(() => {
     if (Platform.OS === 'web') return;
     const sub = AppState.addEventListener('change', state => { if (state === 'active') load(); });
     return () => sub.remove();
   }, [id]);
 
-  // Coming back from PayDunya — either the client's invoice-total payment
-  // (`payment`) or the business owner's generation-fee payment
-  // (`feepayment`). Poll until the corresponding status changes.
-  useEffect(() => {
-    const kind = paymentParam === 'return' ? 'payment' : feePaymentParam === 'return' ? 'feepayment' : null;
-    if (!kind || !id) return;
-    setVerifying(true);
-    let attempts = 0;
-    pollRef.current = setInterval(async () => {
-      attempts += 1;
-      const fresh = await fetchSevigoInvoice(id).catch(() => null);
-      const done = kind === 'payment' ? fresh?.status === 'paid' : (fresh && fresh.status !== 'pending_fee');
-      if (fresh && done) {
-        setInvoice(fresh);
-        setVerifying(false);
-        if (pollRef.current) clearInterval(pollRef.current);
-      } else if (attempts >= 10) {
-        setVerifying(false);
-        if (pollRef.current) clearInterval(pollRef.current);
-      }
-    }, 3000);
-    return () => { if (pollRef.current) clearInterval(pollRef.current); };
-  }, [paymentParam, feePaymentParam, id]);
-
+  // Works out the fee (referral credit may cover it all, which unlocks at once).
   async function unlockWithFee() {
     if (!invoice) return;
     setUnlocking(true);
     try {
-      const result = await createSevigoGenerationFeePayment(
-        invoice.id, buildRedirectUrl('feepayment', 'return', invoice.id), buildRedirectUrl('feepayment', 'cancel', invoice.id),
-      );
-      // Referral credit fully covered the fee — reload to show the now-unlocked invoice.
-      if ('confirmed' in result) {
-        const fresh = await fetchSevigoInvoice(invoice.id);
-        if (fresh) setInvoice(fresh);
-        return;
-      }
-      if (Platform.OS === 'web') { window.location.href = result.invoiceUrl; return; }
-      await Linking.openURL(result.invoiceUrl);
+      const result = await paySevigoFee(invoice.id);
+      if ('confirmed' in result) { load(); return; }
+      setSheet({ kind: 'fee', amount: result.amount });
     } catch (e: any) {
       alert(tr('Erreur'), e.message ?? tr("Le paiement n'a pas pu être lancé. Réessayez."));
     } finally {
@@ -115,19 +78,25 @@ export default function InvoiceDetail() {
     }
   }
 
-  async function requestPaymentLink() {
+  useEffect(() => {
+    if (pay && invoice?.status === 'pending_fee' && !autoPayDone.current) {
+      autoPayDone.current = true;
+      unlockWithFee();
+    }
+  }, [pay, invoice?.status]);
+
+  // The client pays by mobile money: the request goes to their phone.
+  async function requestClientPayment() {
     if (!invoice) return;
-    setRequestingLink(true);
+    setRequestingPayment(true);
     try {
-      const { invoiceUrl } = await createSevigoInvoicePayment(
-        invoice.id, buildRedirectUrl('payment', 'return', invoice.id), buildRedirectUrl('payment', 'cancel', invoice.id),
-      );
-      if (Platform.OS === 'web') { window.location.href = invoiceUrl; return; }
-      await Linking.openURL(invoiceUrl);
+      const result = await requestSevigoInvoicePayment(invoice.id);
+      if ('confirmed' in result) { load(); return; }
+      setSheet({ kind: 'invoice', amount: result.amount });
     } catch (e: any) {
       alert(tr('Erreur'), e.message ?? tr("Le paiement n'a pas pu être lancé. Réessayez."));
     } finally {
-      setRequestingLink(false);
+      setRequestingPayment(false);
     }
   }
 
@@ -144,9 +113,7 @@ export default function InvoiceDetail() {
 
   function cancelInvoice() {
     if (!invoice) return;
-    // A checkout link already handed out can't be recalled at PayDunya.
-    const linkWarning = invoice.paymentUrl ? `\n\n${tr('Un lien de paiement a déjà été créé : si votre client l\'utilise quand même, la facture sera marquée comme payée.')}` : '';
-    alert(tr('Annuler cette facture ?'), tr('{number} sera annulée définitivement. Les frais de génération déjà payés ne sont pas remboursés et la facture reste comptée dans votre formule.', { number: invoice.number }) + linkWarning, [
+    alert(tr('Annuler cette facture ?'), tr('{number} sera annulée définitivement. Les frais de génération déjà payés ne sont pas remboursés et la facture reste comptée dans votre formule.', { number: invoice.number }), [
       { text: tr('Garder'), style: 'cancel' },
       { text: tr('Annuler la facture'), style: 'destructive', onPress: async () => {
         try { await cancelSevigoInvoice(invoice.id); }
@@ -212,12 +179,7 @@ export default function InvoiceDetail() {
         )}
       </View>
 
-      {verifying ? (
-        <View style={styles.verifying}>
-          <ActivityIndicator color={colors.vert} />
-          <Text style={[text.body, { color: colors.textMuted, marginTop: spacing.md }]}>{tr('Vérification du paiement…')}</Text>
-        </View>
-      ) : locked ? (
+      {locked ? (
         <View style={styles.lockedWrap}>
           <View style={styles.lockIcon}>
             <Lock size={28} color={colors.terre} />
@@ -226,7 +188,7 @@ export default function InvoiceDetail() {
           <Text style={[text.body, { color: colors.textMuted, textAlign: 'center' }]}>
             {tr('Payez les frais de génération (')}{(invoice.generationFee ?? 0).toLocaleString(locale())} {tr('F) pour débloquer, imprimer, envoyer par e-mail ou demander le paiement au client.')}</Text>
           <Button
-            label={unlocking ? tr('Redirection…') : tr('Payer {v0} F et débloquer', { v0: (invoice.generationFee ?? 0).toLocaleString(locale()) })}
+            label={tr('Payer {v0} F et débloquer', { v0: (invoice.generationFee ?? 0).toLocaleString(locale()) })}
             onPress={unlockWithFee}
             loading={unlocking}
             style={{ marginTop: spacing.lg, alignSelf: 'stretch' }}
@@ -306,10 +268,10 @@ export default function InvoiceDetail() {
           {invoice.status !== 'paid' && !cancelled && (
             <View style={{ gap: spacing.md }}>
               <Button
-                label={requestingLink ? tr('Génération du lien…') : tr('Demander le paiement (PayDunya)')}
-                icon={<Link2 size={18} color={colors.white} />}
-                onPress={requestPaymentLink}
-                loading={requestingLink}
+                label={tr('Demander le paiement (mobile money)')}
+                icon={<Smartphone size={18} color={colors.white} />}
+                onPress={requestClientPayment}
+                loading={requestingPayment}
               />
               <Button label={tr('Marquer comme payée (espèces)')} variant="ghost" icon={<Check size={18} color={colors.encre} />} onPress={markPaidManually} />
               {cancelButton}
@@ -317,6 +279,16 @@ export default function InvoiceDetail() {
           )}
         </ScrollView>
       )}
+      <MobileMoneySheet
+        visible={sheet !== null}
+        title={sheet?.kind === 'fee' ? tr('Débloquer {number}', { number: invoice.number }) : tr('Paiement de {number}', { number: invoice.number })}
+        amount={sheet?.amount ?? 0}
+        forClient={sheet?.kind === 'invoice'}
+        defaultPhone={sheet?.kind === 'invoice' ? invoice.clientContact : biz?.contactPhone}
+        start={payer => (sheet?.kind === 'fee' ? paySevigoFee(invoice.id, payer) : requestSevigoInvoicePayment(invoice.id, payer))}
+        onPaid={() => { setSheet(null); load(); }}
+        onClose={() => { setSheet(null); load(); }}
+      />
     </SafeAreaView>
   );
 }
@@ -340,7 +312,6 @@ const styles = StyleSheet.create({
   itemRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: spacing.md },
   divider: { height: 1, backgroundColor: colors.border, marginVertical: spacing.lg },
   totalRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: spacing.xs },
-  verifying: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   lockedWrap: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.xxl, gap: spacing.sm },
   lockIcon: { width: 64, height: 64, borderRadius: 32, backgroundColor: '#F8E2DA', alignItems: 'center', justifyContent: 'center', marginBottom: spacing.sm },
   rowActions: { flexDirection: 'row', gap: spacing.md, marginBottom: spacing.sm },

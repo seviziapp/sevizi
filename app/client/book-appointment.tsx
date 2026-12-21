@@ -1,13 +1,14 @@
-import React, { useEffect, useMemo, useState, useRef } from 'react';
-import { View, Text, StyleSheet, ScrollView, Pressable, ActivityIndicator, Platform, Linking } from 'react-native';
+import React, { useEffect, useMemo, useState } from 'react';
+import { View, Text, StyleSheet, ScrollView, Pressable, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
-import * as ExpoLinking from 'expo-linking';
 import { LinearGradient } from 'expo-linear-gradient';
 import { ArrowLeft, Clock, Check } from 'lucide-react-native';
 import { colors, text, radii, spacing, shadow, gradients } from '../../src/theme/tokens';
 import { Button } from '../../src/components/Button';
-import { fetchProviderServices, fetchAvailableSlots, createAppointmentInvoice, fetchAppointmentDepositStatus } from '../../src/lib/api';
+import { MobileMoneySheet } from '../../src/components/MobileMoneySheet';
+import { fetchProviderServices, fetchAvailableSlots } from '../../src/lib/api';
+import { bookAppointment } from '../../src/lib/payments';
 import type { ProviderService } from '../../src/lib/types';
 
 import { tr, locale } from '../../src/i18n';
@@ -22,19 +23,10 @@ function nextDays(n: number): Date[] {
 function toDateKey(d: Date) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
-function buildRedirectUrl(status: 'return' | 'cancel', appointmentId?: string): string {
-  const query = appointmentId ? `payment=${status}&appointmentId=${appointmentId}` : `payment=${status}`;
-  if (Platform.OS === 'web' && typeof window !== 'undefined') {
-    return `${window.location.origin}/client/book-appointment?${query}`;
-  }
-  return ExpoLinking.createURL('/client/book-appointment', { queryParams: appointmentId ? { payment: status, appointmentId } : { payment: status } });
-}
 
 export default function BookAppointment() {
   const router = useRouter();
-  const { providerId, providerName, payment: paymentParam, appointmentId: apptParam } = useLocalSearchParams<{
-    providerId?: string; providerName?: string; payment?: string; appointmentId?: string;
-  }>();
+  const { providerId, providerName } = useLocalSearchParams<{ providerId?: string; providerName?: string }>();
 
   const [services, setServices] = useState<ProviderService[]>([]);
   const [loading, setLoading] = useState(true);
@@ -46,8 +38,9 @@ export default function BookAppointment() {
   const [booking, setBooking] = useState(false);
   const [error, setError] = useState('');
   const [confirmed, setConfirmed] = useState(false);
-  const [verifying, setVerifying] = useState(false);
-  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  // The deposit to pay; opens the sheet. The slot is only booked once the
+  // payment request goes out, and freed again if it isn't approved.
+  const [deposit, setDeposit] = useState<number | null>(null);
 
   const days = useMemo(() => nextDays(14), []);
 
@@ -65,50 +58,15 @@ export default function BookAppointment() {
       .finally(() => setLoadingSlots(false));
   }, [providerId, selectedService, selectedDate]);
 
-  // Coming back from PayDunya's checkout — poll for deposit confirmation.
-  useEffect(() => {
-    if (paymentParam !== 'return' || !apptParam) return;
-    setVerifying(true);
-    let attempts = 0;
-    pollRef.current = setInterval(async () => {
-      attempts += 1;
-      const status = await fetchAppointmentDepositStatus(apptParam);
-      if (status === 'paid') {
-        setConfirmed(true);
-        setVerifying(false);
-        if (pollRef.current) clearInterval(pollRef.current);
-      } else if (status === 'failed' || attempts >= 10) {
-        setVerifying(false);
-        if (status === 'failed') setError(tr("Le paiement de l'acompte n'a pas abouti. Choisissez à nouveau un créneau."));
-        if (pollRef.current) clearInterval(pollRef.current);
-      }
-    }, 3000);
-    return () => { if (pollRef.current) clearInterval(pollRef.current); };
-  }, [paymentParam, apptParam]);
-
   async function onConfirm() {
     if (!selectedService || !selectedSlot) return;
     setError('');
     setBooking(true);
     try {
-      const result = await createAppointmentInvoice({
-        serviceId: selectedService.id,
-        startsAt: selectedSlot,
-        returnUrl: buildRedirectUrl('return', undefined),
-        cancelUrl: buildRedirectUrl('cancel'),
-      });
-      if (result.confirmed) {
-        setConfirmed(true);
-        return;
-      }
-      if (result.invoiceUrl) {
-        router.setParams({ appointmentId: result.appointmentId } as any);
-        if (Platform.OS === 'web') {
-          window.location.href = result.invoiceUrl;
-        } else {
-          await Linking.openURL(result.invoiceUrl);
-        }
-      }
+      // No deposit: booked right away. Otherwise the sheet takes the payment.
+      const result = await bookAppointment(selectedService.id, selectedSlot);
+      if ('confirmed' in result) { setConfirmed(true); return; }
+      setDeposit(result.amount);
     } catch (e: any) {
       setError(e.message ?? tr('Échec de la réservation.'));
     } finally {
@@ -146,11 +104,6 @@ export default function BookAppointment() {
 
       {loading ? (
         <ActivityIndicator color={colors.vert} style={{ marginTop: 60 }} />
-      ) : verifying ? (
-        <View style={styles.confirmedWrap}>
-          <ActivityIndicator color={colors.vert} />
-          <Text style={[text.body, { color: colors.textMuted, marginTop: spacing.md }]}>{tr("Vérification du paiement de l'acompte…")}</Text>
-        </View>
       ) : (
         <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
           <Text style={[text.label, { color: colors.textMuted }]}>{tr('1. CHOISISSEZ UN SERVICE')}</Text>
@@ -223,6 +176,14 @@ export default function BookAppointment() {
           )}
         </ScrollView>
       )}
+      <MobileMoneySheet
+        visible={deposit !== null}
+        title={tr("Acompte du rendez-vous")}
+        amount={deposit ?? 0}
+        start={payer => bookAppointment(selectedService!.id, selectedSlot!, payer)}
+        onPaid={() => { setDeposit(null); setConfirmed(true); }}
+        onClose={() => setDeposit(null)}
+      />
     </SafeAreaView>
   );
 }

@@ -243,7 +243,7 @@ export default function Earnings() {
                   </Text>
                   <View style={styles.methodBadge}>
                     <Text style={[text.label, { color: t.method === 'cash' ? colors.textMuted : colors.vert }]}>
-                      {t.method === 'cash' ? tr('Espèces') : t.method === 'flooz' ? tr('Flooz') : t.method === 'mixx' ? tr('Mixx') : tr('PayDunya')}
+                      {t.method === 'cash' ? tr('Espèces') : t.method === 'flooz' ? tr('Flooz') : t.method === 'mixx' ? tr('Mixx') : tr('Mobile money')}
                     </Text>
                   </View>
                 </View>

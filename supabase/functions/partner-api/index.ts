@@ -126,6 +126,12 @@ Deno.serve(async (req) => {
         external_source: SOURCE,
         external_ref: ref,
       }).select('id,status').single();
+      // The same request sent twice at once: the unique index stopped the second one.
+      if (error?.code === '23505') {
+        const again = await db.from('requests').select('id,status')
+          .eq('external_source', SOURCE).eq('external_ref', ref).single();
+        if (again.data) return json({ request_id: again.data.id, status: again.data.status, duplicate: true });
+      }
       if (error) throw error;
       return json({ request_id: data.id, status: data.status });
     }

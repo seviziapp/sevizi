@@ -18,7 +18,8 @@ import { tr, locale } from '../../src/i18n';
 const money = (n: number) => `${n.toLocaleString(locale())} F`;
 const toInt = (s: string) => parseInt(s.replace(/\D/g, ''), 10) || 0;
 
-type Draft = { id?: string; name: string; price: string; stock: string; threshold: string; photoUrl?: string };
+// openedStock: the stock when the form opened, so saving only writes it if it was changed.
+type Draft = { id?: string; name: string; price: string; stock: string; threshold: string; photoUrl?: string; openedStock?: string };
 const EMPTY: Draft = { name: '', price: '', stock: '', threshold: '5' };
 
 export default function ProductsScreen() {
@@ -52,9 +53,11 @@ function Products() {
   const shown = products.filter(p => p.name.toLowerCase().includes(search.trim().toLowerCase()));
 
   async function bump(p: SevigoProduct, delta: number) {
-    const next = Math.max(0, p.stock + delta);
-    setProducts(list => list.map(x => x.id === p.id ? { ...x, stock: next } : x)); // optimistic
-    try { await adjustStock(p.id, next); } catch (e: any) { alert(tr('Erreur'), e.message); load(); }
+    setProducts(list => list.map(x => x.id === p.id ? { ...x, stock: Math.max(0, x.stock + delta) } : x)); // optimistic
+    try {
+      const stock = await adjustStock(p.id, delta);
+      if (stock !== null) setProducts(list => list.map(x => x.id === p.id ? { ...x, stock } : x));
+    } catch (e: any) { alert(tr('Erreur'), e.message); load(); }
   }
 
   async function pickPhoto() {
@@ -76,7 +79,8 @@ function Products() {
     setSaving(true);
     try {
       await saveProduct({
-        id: draft.id, name: draft.name, price: toInt(draft.price), stock: toInt(draft.stock),
+        id: draft.id, name: draft.name, price: toInt(draft.price),
+        stock: !draft.id || draft.stock !== draft.openedStock ? toInt(draft.stock) : undefined,
         lowStockThreshold: toInt(draft.threshold), photoUrl: draft.photoUrl,
       });
       setDraft(null);
@@ -168,7 +172,7 @@ function Products() {
             const low = isLowStock(p);
             return (
               <View key={p.id} style={[styles.card, shadow.card, styles.productRow]}>
-                <Pressable style={styles.productMain} onPress={() => openDraft({ id: p.id, name: p.name, price: String(p.price), stock: String(p.stock), threshold: String(p.lowStockThreshold), photoUrl: p.photoUrl })}>
+                <Pressable style={styles.productMain} onPress={() => openDraft({ id: p.id, name: p.name, price: String(p.price), stock: String(p.stock), openedStock: String(p.stock), threshold: String(p.lowStockThreshold), photoUrl: p.photoUrl })}>
                   {p.photoUrl ? <Image source={{ uri: p.photoUrl }} style={styles.thumb} /> : <View style={[styles.thumb, styles.thumbEmpty]}><Package size={20} color={colors.textMuted} /></View>}
                   <View style={{ flex: 1 }}>
                     <Text style={[text.bodyMd, { color: colors.encre }]} numberOfLines={1}>{p.name}</Text>

@@ -169,7 +169,7 @@ export default function AdminRevenueScreen() {
                 </View>
               )}
               <Text style={[text.small, { color: colors.textMutedDark, marginTop: spacing.xs }]}>
-                Argent réellement encaissé via PayDunya, hors montants reversés aux prestataires.
+                Argent réellement encaissé par mobile money (FedaPay), hors montants reversés aux prestataires.
               </Text>
             </View>
 
