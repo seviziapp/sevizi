@@ -1,127 +1,86 @@
-import React, { useEffect, useState, useCallback } from 'react';
-import { View, Text, StyleSheet, ScrollView, Pressable, ActivityIndicator } from 'react-native';
+// Sèvi Go — every invoice: find one by client or number, or by what is left to do with it.
+import React, { useCallback, useState } from 'react';
+import { View, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter, useFocusEffect } from 'expo-router';
+import { useRouter, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { FileText, Plus } from 'lucide-react-native';
-import { colors, text, radii, spacing, shadow } from '../../src/theme/tokens';
-import { useLayout, Grid } from '../../src/theme/responsive';
+import { colors, spacing } from '../../src/theme/tokens';
+import { Choice, DataList, Empty, LoadError, ScreenHeader, SearchField, s, useSearch } from '../../src/components/sevigo/kit';
+import { useLayout } from '../../src/theme/responsive';
+import { InvoicePhoneRow, invoiceColumns } from '../../src/components/sevigo/invoiceRows';
 import { fetchSevigoInvoices } from '../../src/lib/sevigo/api';
 import type { SevigoInvoice, SevigoInvoiceStatus } from '../../src/lib/sevigo/types';
 import { reportError } from '../../src/lib/reportError';
+import { tr } from '../../src/i18n';
 
-import { tr, locale } from '../../src/i18n';
-const STATUS_LABEL: Record<SevigoInvoiceStatus, { label: string; color: string }> = {
-  pending_fee: { get label() { return tr('Verrouillée'); }, color: colors.terreDark },
-  draft: { get label() { return tr('Brouillon'); }, color: colors.textMuted },
-  sent: { get label() { return tr('Envoyée'); }, color: colors.soleilDark },
-  paid: { get label() { return tr('Payée'); }, color: colors.vertDark },
-  overdue: { get label() { return tr('En retard'); }, color: colors.terreDark },
-  cancelled: { get label() { return tr('Annulée'); }, color: colors.textMuted },
-};
+type Filter = 'all' | SevigoInvoiceStatus;
 
-const FILTERS: { key: 'all' | SevigoInvoiceStatus; label: string }[] = [
+// What needs doing first, what is settled last.
+const FILTERS: { key: Filter; label: string }[] = [
   { key: 'all', get label() { return tr('Toutes'); } },
-  { key: 'pending_fee', get label() { return tr('Verrouillées'); } },
-  { key: 'draft', get label() { return tr('Brouillons'); } },
+  { key: 'overdue', get label() { return tr('En retard'); } },
+  { key: 'pending_fee', get label() { return tr('À débloquer'); } },
+  { key: 'draft', get label() { return tr('À envoyer'); } },
   { key: 'sent', get label() { return tr('Envoyées'); } },
   { key: 'paid', get label() { return tr('Payées'); } },
-  { key: 'overdue', get label() { return tr('En retard'); } },
   { key: 'cancelled', get label() { return tr('Annulées'); } },
 ];
 
 export default function SevigoInvoices() {
-  const { inset } = useLayout('list');
+  const { content } = useLayout('list');
   const router = useRouter();
-  const [invoices, setInvoices] = useState<SevigoInvoice[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [filter, setFilter] = useState<'all' | SevigoInvoiceStatus>('all');
+  const { filter: asked } = useLocalSearchParams<{ filter?: Filter }>();
+  const [invoices, setInvoices] = useState<SevigoInvoice[] | null>(null);
+  const [filter, setFilter] = useState<Filter>('all');
+  const [search, setSearch] = useState('');
   const [failed, setFailed] = useState(false);
 
   const load = useCallback(() => {
     fetchSevigoInvoices()
       .then(inv => { setInvoices(inv); setFailed(false); })
-      .catch(e => { reportError(e); setFailed(true); })
-      .finally(() => setLoading(false));
+      .catch(e => { reportError(e); setFailed(true); });
   }, []);
-  useEffect(load, [load]);
-  useFocusEffect(useCallback(() => { load(); }, [load]));
+  useFocusEffect(load);
+  // Opened from an amount on the home page. Used once, so it doesn't come back later.
+  useFocusEffect(useCallback(() => {
+    if (!asked) return;
+    setFilter(asked); setSearch('');
+    router.setParams({ filter: undefined } as any);
+  }, [asked]));
 
-  const filtered = filter === 'all' ? invoices : invoices.filter(i => i.status === filter);
+  const all = invoices ?? [];
+  const found = useSearch(all, search, i => `${i.clientName} ${i.number} ${i.clientContact ?? ''}`);
+  const shown = filter === 'all' ? found : found.filter(i => i.status === filter);
+  const count = (key: Filter) => (key === 'all' ? found.length : found.filter(i => i.status === key).length);
+  const create = () => router.push('/sevigo/new-invoice');
 
   return (
-    <SafeAreaView style={styles.safe} edges={['top']}>
-      <View style={[styles.header, inset]}>
-        <Text style={[text.h2, { color: colors.encre }]}>{tr('Factures')}</Text>
-        <Pressable accessibilityRole="button" accessibilityLabel={tr('Ajouter')} style={[styles.addBtn, shadow.sm]} onPress={() => router.push('/sevigo/new-invoice')}>
-          <Plus size={20} color={colors.white} />
-        </Pressable>
-      </View>
-
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={[styles.chips, inset]} style={{ flexGrow: 0, flexShrink: 0 }}>
-        {FILTERS.map(f => (
-          <Pressable accessibilityRole="button" key={f.key} style={[styles.chip, filter === f.key && styles.chipActive]} onPress={() => setFilter(f.key)}>
-            <Text style={[text.small, { color: filter === f.key ? colors.white : colors.encre }]}>{f.label}</Text>
-          </Pressable>
-        ))}
-      </ScrollView>
-
-      {loading ? (
-        <ActivityIndicator color={colors.vert} style={{ marginTop: 60 }} />
-      ) : failed ? (
-        <Pressable accessibilityRole="button" style={[styles.empty, inset]} onPress={load}>
-          <FileText size={44} color={colors.border} />
-          <Text style={[text.body, { color: colors.terreDark, textAlign: 'center' }]}>{tr('Impossible de charger vos données. Touchez pour réessayer.')}</Text>
-        </Pressable>
-      ) : filtered.length === 0 ? (
-        <View style={[styles.empty, inset]}>
-          <FileText size={44} color={colors.border} />
-          <Text style={[text.body, { color: colors.textMuted, textAlign: 'center' }]}>{tr('Aucune facture ici.')}</Text>
-        </View>
-      ) : (
-        <ScrollView contentContainerStyle={[styles.scroll, inset]} showsVerticalScrollIndicator={false}>
-          <Grid gap={spacing.sm}>{filtered.map(inv => {
-            const st = STATUS_LABEL[inv.status];
-            return (
-              <Pressable accessibilityRole="button"
-                key={inv.id}
-                style={[styles.row, shadow.card]}
-                onPress={() => router.push({ pathname: '/sevigo/invoice/[id]', params: { id: inv.id } })}
-              >
-                <View style={{ flex: 1 }}>
-                  <Text style={[text.bodyMd, { color: colors.encre }]} numberOfLines={1}>{inv.clientName}</Text>
-                  <Text style={[text.label, { color: colors.textMuted }]}>
-                    {inv.number} · {new Date(inv.createdAt).toLocaleDateString(locale(), { day: 'numeric', month: 'short' })}
-                  </Text>
-                  {!!inv.dueDate && inv.status !== 'paid' && inv.status !== 'cancelled' && (
-                    <Text style={[text.label, { color: inv.status === 'overdue' ? colors.terreDark : colors.textMuted }]}>
-                      {tr('Échéance : {date}', { date: new Date(inv.dueDate).toLocaleDateString(locale(), { day: 'numeric', month: 'short' }) })}
-                    </Text>
-                  )}
-                </View>
-                <View style={{ alignItems: 'flex-end', gap: 4 }}>
-                  <Text style={[text.data, { color: colors.encre }]}>{inv.total.toLocaleString(locale())} {tr('F')}</Text>
-                  <View style={[styles.statusPill, { backgroundColor: st.color + '1A' }]}>
-                    <Text style={[text.label, { color: st.color, fontSize: 11, lineHeight: 15 }]}>{st.label.toUpperCase()}</Text>
-                  </View>
-                </View>
-              </Pressable>
-            );
-          })}</Grid>
-        </ScrollView>
+    <SafeAreaView style={s.safe} edges={['top']}>
+      <ScreenHeader title={tr('Factures')} action={{ label: tr('Nouvelle facture'), icon: Plus, onPress: create }} />
+      {!invoices && !failed ? <ActivityIndicator color={colors.vert} style={{ marginTop: 60 }} /> : (
+        <DataList
+          top={
+            <View style={{ gap: spacing.md, paddingBottom: spacing.lg }}>
+              {failed && <LoadError onRetry={load} />}
+              {all.length > 0 && (
+                <>
+                  <SearchField value={search} onChange={setSearch} placeholder={tr('Client ou numéro de facture…')} />
+                  <Choice
+                    label={tr('Statut')} layout="scroll" value={filter} onChange={setFilter}
+                    options={FILTERS.filter(f => f.key === 'all' || f.key === filter || all.some(i => i.status === f.key)).map(f => ({ ...f, label: f.label, count: count(f.key) }))}
+                  />
+                </>
+              )}
+            </View>
+          }
+          rows={shown} keyOf={i => i.id} columns={invoiceColumns(content)}
+          phone={i => <InvoicePhoneRow invoice={i} />} dim={i => i.status === 'cancelled'}
+          onPress={i => router.push({ pathname: '/sevigo/invoice/[id]', params: { id: i.id } })}
+          empty={failed ? <View /> : all.length === 0
+            ? <Empty icon={FileText} title={tr('Aucune facture')} body={tr('Créez la première : elle apparaîtra ici avec son statut, de l’envoi au paiement.')} action={{ label: tr('Créer une facture'), onPress: create }} />
+            : <Empty icon={FileText} title={tr('Aucun résultat.')} body={tr('Essayez un autre nom, ou affichez toutes les factures.')} action={{ label: tr('Tout afficher'), onPress: () => { setSearch(''); setFilter('all'); } }} />}
+        />
       )}
     </SafeAreaView>
   );
 }
-
-const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.creme },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.xl, paddingTop: spacing.lg, paddingBottom: spacing.md },
-  addBtn: { width: 44, height: 44, borderRadius: radii.md, backgroundColor: colors.vertDark, alignItems: 'center', justifyContent: 'center' },
-  chips: { paddingHorizontal: spacing.xl, gap: spacing.sm, paddingBottom: spacing.md },
-  chip: { paddingHorizontal: spacing.md, height: 40, borderRadius: radii.pill, backgroundColor: colors.white, borderWidth: 1, borderColor: 'rgba(6,41,31,0.05)', alignItems: 'center', justifyContent: 'center' },
-  chipActive: { backgroundColor: colors.encre, borderColor: colors.encre },
-  scroll: { paddingHorizontal: spacing.xl, paddingBottom: spacing.xxxl, gap: spacing.sm },
-  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: colors.white, borderRadius: radii.xl, padding: spacing.lg, borderWidth: 1, borderColor: 'rgba(6,41,31,0.05)' },
-  statusPill: { paddingHorizontal: spacing.sm, paddingVertical: 2, borderRadius: radii.sm },
-  empty: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.md, paddingHorizontal: spacing.xxl, marginTop: -spacing.xxxl },
-});

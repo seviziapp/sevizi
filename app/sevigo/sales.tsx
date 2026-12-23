@@ -1,147 +1,150 @@
 // Sèvi Go POS — sales history, today's takings, and voiding a sale made by
 // mistake (which puts the stock back). Unlimited plan.
-import React, { useCallback, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, Pressable, ActivityIndicator } from 'react-native';
+import React, { useCallback, useEffect, useState } from 'react';
+import { View, Text, StyleSheet, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect } from 'expo-router';
-import { ArrowLeft, Banknote, Smartphone, Receipt, ChevronDown, ChevronUp } from 'lucide-react-native';
-import { colors, text, radii, spacing, shadow } from '../../src/theme/tokens';
-import { useLayout, Grid } from '../../src/theme/responsive';
+import { Ban, Banknote, ChevronRight, Receipt, Smartphone, Store } from 'lucide-react-native';
+import { colors, text, radii, spacing } from '../../src/theme/tokens';
 import { PosGate } from '../../src/components/PosGate';
+import { DocumentActions } from '../../src/components/DocumentActions';
+import { Card, Column, DataList, Empty, Figure, Figures, ListRow, LoadError, MiniButton, Panel, Pill, ScreenHeader, s, type } from '../../src/components/sevigo/kit';
 import { alert } from '../../src/lib/alert';
 import { fetchSales, voidSale, SevigoSale } from '../../src/lib/sevigo/pos';
-import { reportError } from '../../src/lib/reportError';
-import { sevigoBack } from '../../src/lib/sevigo/nav';
-import { DocumentActions } from '../../src/components/DocumentActions';
 import { fetchSevigoBusinessProfile } from '../../src/lib/sevigo/api';
 import type { SevigoBusinessProfile } from '../../src/lib/sevigo/types';
 import type { SevigoDocument } from '../../src/lib/sevigo/document';
-
+import { longDate, money, plural } from '../../src/lib/sevigo/format';
+import { reportError } from '../../src/lib/reportError';
 import { tr, locale } from '../../src/i18n';
-const money = (n: number) => `${n.toLocaleString(locale())} F`;
+
 const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
+const time = (iso: string) => new Date(iso).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
+const paidWith = (v: SevigoSale) => (v.paymentMethod === 'cash' ? tr('Espèces') : tr('Mobile money'));
+const dayOf = (v: SevigoSale) => {
+  const day = new Date(v.createdAt), yesterday = new Date();
+  if (sameDay(day, yesterday)) return tr('Aujourd’hui');
+  yesterday.setDate(yesterday.getDate() - 1);
+  return sameDay(day, yesterday) ? tr('Hier') : longDate(day);
+};
+const PayIcon = ({ sale }: { sale: SevigoSale }) => {
+  const Icon = sale.paymentMethod === 'cash' ? Banknote : Smartphone;
+  return <View style={styles.pay}><Icon size={19} color={colors.vertDark} /></View>;
+};
+const Amount = ({ sale }: { sale: SevigoSale }) => <Text style={[type.amount, sale.status === 'voided' && { textDecorationLine: 'line-through' }]} numberOfLines={1}>{money(sale.total)}</Text>;
+const items = (sale: SevigoSale) => (sale.items ?? []).map(i => `${i.qty} × ${i.name}`).join(', ');
+
+const COLUMNS = (): Column<SevigoSale>[] => [
+  { key: 'time', label: tr('Heure'), width: 56, render: v => <Text style={type.meta}>{time(v.createdAt)}</Text> },
+  { key: 'items', label: tr('Articles'), flex: 2, render: v => <Text style={[text.body, { color: colors.encre }]} numberOfLines={1}>{items(v) || v.number}</Text> },
+  { key: 'client', label: tr('Client'), extra: true, render: v => <Text style={type.meta} numberOfLines={1}>{v.clientName ?? tr('De passage')}</Text> },
+  { key: 'method', label: tr('Paiement'), width: 116, render: v => (v.status === 'voided' ? <Pill label={tr('Annulée')} color={colors.textMuted} /> : <Text style={type.meta}>{paidWith(v)}</Text>) },
+  { key: 'total', label: tr('Montant'), width: 110, right: true, render: v => <Amount sale={v} /> },
+];
 
 export default function SalesScreen() {
   return <PosGate title={tr('Ventes')}><Sales /></PosGate>;
 }
 
 function Sales() {
-  const { inset } = useLayout('list');
   const router = useRouter();
-  const [sales, setSales] = useState<SevigoSale[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [open, setOpen] = useState<string | null>(null);
+  const [sales, setSales] = useState<SevigoSale[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [open, setOpen] = useState<SevigoSale | null>(null);
   const [biz, setBiz] = useState<SevigoBusinessProfile | null>(null);
-  React.useEffect(() => { fetchSevigoBusinessProfile().then(setBiz).catch(reportError); }, []);
+  useEffect(() => { fetchSevigoBusinessProfile().then(setBiz).catch(reportError); }, []);
 
-  function toDocument(s: SevigoSale): SevigoDocument {
+  function toDocument(v: SevigoSale): SevigoDocument {
     return {
-      kind: 'sale', number: s.number, date: new Date(s.createdAt),
+      kind: 'sale', number: v.number, date: new Date(v.createdAt),
       business: {
         name: biz?.businessName || tr('Ma boutique'), logoUrl: biz?.logoUrl, email: biz?.contactEmail,
         phone: biz?.contactPhone, address: biz?.address, accent: biz?.brandColor || undefined,
       },
-      client: s.clientName ? { name: s.clientName, email: s.clientEmail, phone: s.clientPhone } : undefined,
-      lines: (s.items ?? []).map(i => ({ description: i.name, qty: i.qty, unitPrice: i.unitPrice, total: i.lineTotal })),
-      subtotal: s.total, adjustments: [], total: s.total,
-      paymentLabel: s.paymentMethod === 'cash' ? tr('Espèces') : tr('Mobile money'),
+      client: v.clientName ? { name: v.clientName, email: v.clientEmail, phone: v.clientPhone } : undefined,
+      lines: (v.items ?? []).map(i => ({ description: i.name, qty: i.qty, unitPrice: i.unitPrice, total: i.lineTotal })),
+      subtotal: v.total, adjustments: [], total: v.total, paymentLabel: paidWith(v),
     };
   }
 
   const load = useCallback(() => {
-    fetchSales().then(setSales).catch(reportError).finally(() => setLoading(false));
+    fetchSales().then(v => { setSales(v); setFailed(false); }).catch(e => { reportError(e); setFailed(true); });
   }, []);
-  useFocusEffect(useCallback(() => { load(); }, [load]));
+  useFocusEffect(load);
 
   const now = new Date();
-  const today = sales.filter(s => s.status === 'completed' && sameDay(new Date(s.createdAt), now));
-  const todayTotal = today.reduce((t, s) => t + s.total, 0);
-  const todayCash = today.filter(s => s.paymentMethod === 'cash').reduce((t, s) => t + s.total, 0);
+  const today = (sales ?? []).filter(v => v.status === 'completed' && sameDay(new Date(v.createdAt), now));
+  const sum = (list: SevigoSale[]) => list.reduce((t, v) => t + v.total, 0);
+  const cash = sum(today.filter(v => v.paymentMethod === 'cash'));
 
-  function confirmVoid(s: SevigoSale) {
-    alert(tr('Annuler cette vente'), tr('{number} ({total}) sera annulée et les produits remis en stock.', { number: s.number, total: money(s.total) }), [
+  function confirmVoid(v: SevigoSale) {
+    alert(tr('Annuler cette vente'), tr('{number} ({total}) sera annulée et les produits remis en stock.', { number: v.number, total: money(v.total) }), [
       { text: tr('Garder'), style: 'cancel' },
       { text: tr('Annuler la vente'), style: 'destructive', onPress: async () => {
-        try { await voidSale(s.id); load(); } catch (e: any) { alert(tr('Erreur'), e.message); }
+        try { await voidSale(v.id); setOpen(null); load(); } catch (e: any) { alert(tr('Erreur'), e.message); }
       } },
     ]);
   }
 
   return (
-    <SafeAreaView style={styles.safe} edges={['top']}>
-      <View style={[styles.header, inset]}>
-        <Pressable accessibilityRole="button" accessibilityLabel={tr('Retour')} style={[styles.iconBtn, shadow.sm]} onPress={() => sevigoBack(router)}>
-          <ArrowLeft size={22} color={colors.encre} />
-        </Pressable>
-        <Text style={[text.h2, { color: colors.encre }]}>{tr('Ventes')}</Text>
-        <View style={{ width: 44 }} />
-      </View>
-
-      {loading ? <ActivityIndicator color={colors.vert} style={{ marginTop: 40 }} /> : (
-        <ScrollView contentContainerStyle={[styles.scroll, inset]} showsVerticalScrollIndicator={false}>
-          <View style={[styles.summary, shadow.card]}>
-            <Text style={[text.label, { color: colors.textMuted }]}>{tr("AUJOURD'HUI")}</Text>
-            <Text style={[text.data, { color: colors.encre, fontSize: 30, lineHeight: 36, marginTop: 2 }]}>{money(todayTotal)}</Text>
-            <Text style={[text.small, { color: colors.textMuted }]}>
-              {today.length} {tr('vente')}{today.length > 1 ? 's' : ''} {tr('· dont')} {money(todayCash)} {tr('en espèces')}</Text>
-          </View>
-
-          {sales.length === 0 ? (
-            <View style={styles.empty}>
-              <Receipt size={40} color={colors.border} />
-              <Text style={[text.small, { color: colors.textMuted }]}>{tr("Aucune vente pour l'instant.")}</Text>
+    <SafeAreaView style={s.safe} edges={['top']}>
+      <ScreenHeader title={tr('Ventes')} back="phone" action={{ label: tr('Vendre'), icon: Store, onPress: () => router.push('/sevigo/pos' as any) }} />
+      {!sales && !failed ? <ActivityIndicator color={colors.vert} style={{ marginTop: 60 }} /> : (
+        <DataList
+          top={
+            <View style={{ gap: spacing.md, paddingBottom: spacing.lg }}>
+              {failed && <LoadError onRetry={load} />}
+              {!!sales?.length && (
+                <Figures>
+                  <Figure wide label={tr('Vendu aujourd’hui')} value={money(sum(today))} detail={plural(today.length, '{n} vente', '{n} ventes')} />
+                  <Figure label={tr('En espèces')} value={money(cash)} />
+                  <Figure label={tr('Par mobile money')} value={money(sum(today) - cash)} />
+                </Figures>
+              )}
             </View>
-          ) : <Grid>{sales.map(s => {
-            const voided = s.status === 'voided';
-            const isOpen = open === s.id;
-            return (
-              <View key={s.id} style={[styles.card, shadow.card, voided && { opacity: 0.55 }]}>
-                <Pressable accessibilityRole="button" style={styles.row} onPress={() => setOpen(isOpen ? null : s.id)}>
-                  {s.paymentMethod === 'cash' ? <Banknote size={20} color={colors.vert} /> : <Smartphone size={20} color={colors.vert} />}
-                  <View style={{ flex: 1 }}>
-                    <Text style={[text.bodyMd, { color: colors.encre }]}>{s.number}{voided ? tr(' · ANNULÉE') : ''}{s.clientName ? ` · ${s.clientName}` : ''}</Text>
-                    <Text style={[text.label, { color: colors.textMuted }]}>
-                      {new Date(s.createdAt).toLocaleString(locale(), { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}
-                    </Text>
-                  </View>
-                  <Text style={[text.bodyMd, { color: colors.encre, textDecorationLine: voided ? 'line-through' : 'none' }]}>{money(s.total)}</Text>
-                  {isOpen ? <ChevronUp size={18} color={colors.textMuted} /> : <ChevronDown size={18} color={colors.textMuted} />}
-                </Pressable>
-                {isOpen && (
-                  <View style={styles.detail}>
-                    {(s.items ?? []).map((i, idx) => (
-                      <View key={idx} style={styles.itemRow}>
-                        <Text style={[text.small, { color: colors.encre, flex: 1 }]}>{i.qty} {tr('×')} {i.name}</Text>
-                        <Text style={[text.small, { color: colors.encre }]}>{money(i.lineTotal)}</Text>
-                      </View>
-                    ))}
-                    {!voided && <View style={{ marginTop: spacing.md }}><DocumentActions doc={toDocument(s)} /></View>}
-                    {!voided && (
-                      <Pressable accessibilityRole="button" style={styles.voidBtn} onPress={() => confirmVoid(s)}>
-                        <Text style={[text.small, { color: colors.terreDark }]}>{tr('Annuler cette vente')}</Text>
-                      </Pressable>
-                    )}
-                  </View>
-                )}
-              </View>
-            );
-          })}</Grid>}
-        </ScrollView>
+          }
+          rows={sales ?? []} keyOf={v => v.id} columns={COLUMNS()} section={dayOf} dim={v => v.status === 'voided'} onPress={setOpen}
+          phone={v => (
+            <ListRow
+              lead={<PayIcon sale={v} />} title={items(v) || v.number}
+              detail={`${time(v.createdAt)} · ${v.status === 'voided' ? tr('Annulée') : v.clientName ?? v.number}`}
+              end={<><Amount sale={v} /><ChevronRight size={18} color={colors.textMuted} /></>}
+            />
+          )}
+          empty={failed ? <View /> : <Empty icon={Receipt} title={tr('Aucune vente')} body={tr('Chaque vente faite à la caisse apparaîtra ici, avec son reçu.')} action={{ label: tr('Ouvrir la caisse'), onPress: () => router.push('/sevigo/pos' as any) }} />}
+        />
       )}
+
+      <Panel visible={!!open} title={open ? tr('Vente {number}', { number: open.number }) : ''} onClose={() => setOpen(null)}>
+        {open && (
+          <>
+            <Card style={{ gap: spacing.md }}>
+              <Text style={type.meta}>{dayOf(open)}, {time(open.createdAt)} · {paidWith(open)}{open.clientName ? ` · ${open.clientName}` : ''}</Text>
+              {(open.items ?? []).map((i, n) => (
+                <View key={n} style={styles.line}>
+                  <Text style={[text.body, { color: colors.encre, flex: 1 }]}>{i.qty} × {i.name}</Text>
+                  <Text style={type.amount}>{money(i.lineTotal)}</Text>
+                </View>
+              ))}
+              <View style={[styles.line, styles.total]}><Text style={type.section}>{tr('Total')}</Text><Text style={type.figure}>{money(open.total)}</Text></View>
+            </Card>
+            {open.status === 'voided' ? (
+              <Text style={[text.body, { color: colors.textMuted }]}>{tr('Cette vente est annulée : les produits ont été remis en stock.')}</Text>
+            ) : (
+              <>
+                <DocumentActions doc={toDocument(open)} />
+                <MiniButton icon={Ban} danger label={tr('Annuler cette vente')} onPress={() => confirmVoid(open)} />
+              </>
+            )}
+          </>
+        )}
+      </Panel>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.creme },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
-  iconBtn: { width: 44, height: 44, borderRadius: radii.md, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' },
-  scroll: { padding: spacing.xl, paddingTop: 0, gap: spacing.md, paddingBottom: spacing.xxxl },
-  summary: { backgroundColor: colors.white, borderRadius: radii.lg, padding: spacing.lg, borderWidth: 1, borderColor: colors.border },
-  card: { backgroundColor: colors.white, borderRadius: radii.lg, padding: spacing.lg, borderWidth: 1, borderColor: colors.border },
-  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  detail: { marginTop: spacing.md, paddingTop: spacing.sm, borderTopWidth: 1, borderTopColor: 'rgba(6,41,31,0.05)' },
-  itemRow: { flexDirection: 'row', paddingVertical: 3 },
-  voidBtn: { alignSelf: 'flex-start', marginTop: spacing.sm, paddingVertical: 6 },
-  empty: { alignItems: 'center', gap: spacing.md, paddingTop: spacing.xxxl },
+  pay: { width: 40, height: 40, borderRadius: radii.md, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
+  line: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.md },
+  total: { borderTopWidth: 1, borderTopColor: colors.border, paddingTop: spacing.md },
 });

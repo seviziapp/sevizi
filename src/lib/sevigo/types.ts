@@ -62,6 +62,7 @@ export interface SevigoInvoice {
   template: SevigoInvoiceTemplate;
   createdAt: string;
   dueDate?: string | null;
+  paidAt?: string | null;
   paymentUrl?: string | null;
   notes?: string;
 }
@@ -114,4 +115,10 @@ export function planById(id: SevigoPlanId): SevigoPlan {
 export function invoiceFeeForUsage(plan: SevigoPlan, invoicesUsedBeforeThis: number): number {
   if (plan.includedInvoices === null) return 0; // unlimited
   return invoicesUsedBeforeThis >= plan.includedInvoices ? plan.extraInvoiceFee : 0;
+}
+
+/** What the next invoice will cost. A plan past its end counts as Pay As You Go, as in the database. */
+export function nextInvoiceFee(usage: SevigoUsage): number {
+  const over = !!usage.expiresAt && new Date(usage.expiresAt).getTime() <= Date.now();
+  return invoiceFeeForUsage(planById(over ? 'payg' : usage.planId), usage.invoicesThisCycle);
 }

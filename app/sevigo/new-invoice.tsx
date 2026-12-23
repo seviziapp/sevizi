@@ -1,29 +1,28 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import {
-  View, Text, StyleSheet, ScrollView, Pressable, TextInput, KeyboardAvoidingView, Image,
-} from 'react-native';
+// Sèvi Go — write an invoice: who, what, when. The total and the button stay
+// in view: beside the form on a wide screen, under it otherwise.
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { View, Text, StyleSheet, ScrollView, Pressable, KeyboardAvoidingView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
-import { ArrowLeft, Plus, Trash2, Check, Camera, Users } from 'lucide-react-native';
-import { colors, text, radii, spacing, shadow } from '../../src/theme/tokens';
+import { Check, ChevronDown, ChevronUp, Palette, Plus, Tag, Trash2, Users } from 'lucide-react-native';
+import { colors, text, radii, spacing, tapArea } from '../../src/theme/tokens';
 import { useLayout } from '../../src/theme/responsive';
 import { Button } from '../../src/components/Button';
+import { ClientPicker } from '../../src/components/ClientPicker';
+import { BrandPicker } from '../../src/components/sevigo/BrandPicker';
+import { Card, Choice, Field, MiniButton, ScreenHeader, TextField, plain, s, type } from '../../src/components/sevigo/kit';
 import {
-  fetchSevigoBusinessProfile, saveSevigoBusinessProfile, createSevigoInvoice,
+  fetchSevigoBusinessProfile, saveSevigoBusinessProfile, createSevigoInvoice, fetchSevigoUsage,
 } from '../../src/lib/sevigo/api';
 import { uploadDocument } from '../../src/lib/api';
 import { pickFile } from '../../src/lib/pickFile';
-import { computeInvoiceTotals } from '../../src/lib/sevigo/types';
-import type { SevigoInvoiceTemplate, SevigoLineItem } from '../../src/lib/sevigo/types';
-import { reportError } from '../../src/lib/reportError';
-import { sevigoBack } from '../../src/lib/sevigo/nav';
-import { ClientPicker } from '../../src/components/ClientPicker';
+import { computeInvoiceTotals, nextInvoiceFee, planById } from '../../src/lib/sevigo/types';
+import type { SevigoInvoiceTemplate, SevigoLineItem, SevigoUsage } from '../../src/lib/sevigo/types';
+import { DraftLine, clearInvoiceDraft, getInvoiceDraft, keepInvoiceDraft } from '../../src/lib/sevigo/draft';
+import { longDate, money, toDecimal, toInt, typedAmount } from '../../src/lib/sevigo/format';
 import { fetchClients, findOrCreateClient, SevigoClient } from '../../src/lib/sevigo/clients';
-
-import { tr, locale } from '../../src/i18n';
-type DraftLine = { id: string; description: string; quantity: string; unitPrice: string };
-
-const BRAND_COLORS = ['#0FA76A', '#06291F', '#CE5A37', '#FCC419', '#2D7FF9', '#7C4DFF'];
+import { reportError } from '../../src/lib/reportError';
+import { tr } from '../../src/i18n';
 
 const TEMPLATES: { key: SevigoInvoiceTemplate; label: string }[] = [
   { key: 'classic', get label() { return tr('Classique'); } },
@@ -31,22 +30,18 @@ const TEMPLATES: { key: SevigoInvoiceTemplate; label: string }[] = [
   { key: 'minimal', get label() { return tr('Minimal'); } },
 ];
 
-// Amounts typed as "15 000" or "15.000" must not be read as 15.
-const toInt = (s: string) => parseInt(s.replace(/\D/g, ''), 10) || 0;
-const toDecimal = (s: string) => parseFloat(s.replace(',', '.')) || 0;
-
 const DUE_DAYS = [7, 15, 30];
 
 // Digits become JJ/MM/AAAA as they are typed: the Android number pad has no slash.
-function formatDateInput(s: string): string {
-  const d = s.replace(/\D/g, '').slice(0, 8);
+function formatDateInput(v: string): string {
+  const d = v.replace(/\D/g, '').slice(0, 8);
   return [d.slice(0, 2), d.slice(2, 4), d.slice(4)].filter(Boolean).join('/');
 }
 
 // A due date lasts until the end of that day. Rejects dates that don't exist
 // (31/02) and dates already over.
-function parseDueDate(s: string): Date | null {
-  const m = s.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+function parseDueDate(v: string): Date | null {
+  const m = v.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
   if (!m) return null;
   const date = new Date(+m[3], +m[2] - 1, +m[1], 23, 59, 59, 999);
   if (date.getMonth() !== +m[2] - 1 || date.getTime() < Date.now()) return null;
@@ -64,71 +59,94 @@ function newLine(): DraftLine {
   return { id: `l${Date.now()}${Math.random()}`, description: '', quantity: '1', unitPrice: '' };
 }
 
+// What is wrong, and where: the message is shown under the field itself.
+type Problem = { field: string; message: string };
+
 export default function NewInvoice() {
-  const { inset } = useLayout('form');
+  const { inset, content } = useLayout('list');
+  const beside = content >= 760;
   const router = useRouter();
   const { clientId: clientIdParam } = useLocalSearchParams<{ clientId?: string }>();
-  const [savedClientId, setSavedClientId] = useState<string | undefined>();
-  const [saveNewClient, setSaveNewClient] = useState(true);
+  const [kept, setKept] = useState(getInvoiceDraft); // read once, when the form opens
+  const [savedClientId, setSavedClientId] = useState(kept?.savedClientId);
+  const [saveNewClient, setSaveNewClient] = useState(kept?.saveNewClient ?? true);
+  const [clientName, setClientName] = useState(kept?.clientName ?? '');
+  const [clientEmail, setClientEmail] = useState(kept?.clientEmail ?? '');
+  const [clientContact, setClientContact] = useState(kept?.clientContact ?? '');
+  const [lines, setLines] = useState<DraftLine[]>(() => kept?.lines ?? [newLine()]);
+  const [discountPct, setDiscountPct] = useState(kept?.discountPct ?? '');
+  const [discountFlat, setDiscountFlat] = useState(kept?.discountFlat ?? '');
+  const [discountOpen, setDiscountOpen] = useState(!!(kept?.discountPct || kept?.discountFlat));
+  const [dueChoice, setDueChoice] = useState<'none' | 'custom' | number>(kept?.dueChoice ?? 'none');
+  const [dueText, setDueText] = useState(kept?.dueText ?? '');
+  const [template, setTemplate] = useState<SevigoInvoiceTemplate>(kept?.template ?? 'classic');
+  const [lookOpen, setLookOpen] = useState(false);
+
+  const [clients, setClients] = useState<SevigoClient[]>([]);
   const [pickerOpen, setPickerOpen] = useState(false);
-  const [clientName, setClientName] = useState('');
-  const [clientEmail, setClientEmail] = useState('');
-  const [clientContact, setClientContact] = useState('');
-  const [lines, setLines] = useState<DraftLine[]>([newLine()]);
-  const [discountPct, setDiscountPct] = useState('');
-  const [discountFlat, setDiscountFlat] = useState('');
-  const [dueChoice, setDueChoice] = useState<'none' | 'custom' | number>('none');
-  const [dueText, setDueText] = useState('');
-  const [template, setTemplate] = useState<SevigoInvoiceTemplate>('classic');
   const [logoUrl, setLogoUrl] = useState<string | null>(null);
   const [brandColor, setBrandColor] = useState(colors.vert);
   const [uploadingLogo, setUploadingLogo] = useState(false);
+  const [usage, setUsage] = useState<SevigoUsage | null>(null);
   const [creating, setCreating] = useState(false);
-  const [error, setError] = useState('');
-  const [badLine, setBadLine] = useState<string | null>(null);
+  const [problem, setProblem] = useState<Problem | null>(null);
+  const scroll = useRef<ScrollView>(null);
+  const top = useRef<Record<string, number>>({});
 
   useEffect(() => {
-    if (!clientIdParam) return;
-    fetchClients().then(cs => { const c = cs.find(x => x.id === clientIdParam); if (c) applyClient(c); }).catch(reportError);
-  }, [clientIdParam]);
-  function applyClient(c: SevigoClient | null) {
-    setPickerOpen(false);
-    setSavedClientId(c?.id);
-    if (c) { setClientName(c.name); setClientEmail(c.email ?? ''); setClientContact(c.phone ?? ''); }
-  }
+    keepInvoiceDraft({ savedClientId, saveNewClient, clientName, clientEmail, clientContact, lines, discountPct, discountFlat, dueChoice, dueText, template });
+  }, [savedClientId, saveNewClient, clientName, clientEmail, clientContact, lines, discountPct, discountFlat, dueChoice, dueText, template]);
 
   useEffect(() => {
+    fetchClients().then(list => {
+      setClients(list);
+      // Opened from a client's page. Used once: coming back later must not
+      // replace the client chosen since.
+      const c = clientIdParam && list.find(x => x.id === clientIdParam);
+      if (c) { applyClient(c); router.setParams({ clientId: undefined } as any); }
+    }).catch(reportError);
+    fetchSevigoUsage().then(setUsage).catch(reportError);
     fetchSevigoBusinessProfile().then(p => {
-      if (p) {
-        setLogoUrl(p.logoUrl ?? null);
-        if (p.brandColor) setBrandColor(p.brandColor);
-      }
+      if (!p) return;
+      setLogoUrl(p.logoUrl ?? null);
+      if (p.brandColor) setBrandColor(p.brandColor);
     }).catch(reportError);
   }, []);
 
+  function applyClient(c: SevigoClient | null) {
+    setPickerOpen(false);
+    setSavedClientId(c?.id);
+    if (c) { setClientName(c.name); setClientEmail(c.email ?? ''); setClientContact(c.phone ?? ''); setProblem(null); }
+  }
+
+  function startOver() {
+    clearInvoiceDraft();
+    setKept(null); applyClient(null);
+    setClientName(''); setClientEmail(''); setClientContact(''); setSaveNewClient(true);
+    setLines([newLine()]); setDiscountPct(''); setDiscountFlat(''); setDiscountOpen(false);
+    setDueChoice('none'); setDueText(''); setTemplate('classic'); setProblem(null);
+  }
+
+  // Saved clients that match what is being typed, so nobody is entered twice.
+  const typed = plain(clientName.trim());
+  const suggestions = savedClientId || typed.length < 2 ? [] : clients.filter(c => plain(c.name).includes(typed)).slice(0, 3);
+
   const items: SevigoLineItem[] = useMemo(() => lines
     .filter(l => l.description.trim())
-    .map(l => ({
-      id: l.id,
-      description: l.description.trim(),
-      quantity: toDecimal(l.quantity),
-      unitPrice: toInt(l.unitPrice),
-    })), [lines]);
+    .map(l => ({ id: l.id, description: l.description.trim(), quantity: toDecimal(l.quantity), unitPrice: toInt(l.unitPrice) })), [lines]);
 
-  const totals = computeInvoiceTotals(items, toDecimal(discountPct) || undefined, toInt(discountFlat) || undefined);
+  // The total counts a line as soon as it has a price, even before its description.
+  const priced = lines.map(l => ({ id: l.id, description: l.description, quantity: toDecimal(l.quantity), unitPrice: toInt(l.unitPrice) }));
+  const totals = computeInvoiceTotals(priced, toDecimal(discountPct) || undefined, toInt(discountFlat) || undefined);
   const dueDate = dueChoice === 'none' ? null : dueChoice === 'custom' ? parseDueDate(dueText) : dueInDays(dueChoice);
+  const fee = usage ? nextInvoiceFee(usage) : 0;
 
   function updateLine(id: string, patch: Partial<DraftLine>) {
     setLines(ls => ls.map(l => l.id === id ? { ...l, ...patch } : l));
-    setError('');
-  }
-  function removeLine(id: string) {
-    setLines(ls => ls.length > 1 ? ls.filter(l => l.id !== id) : ls);
+    setProblem(null);
   }
 
-  // Logo/color are saved to the business profile immediately (single brand
-  // identity reused across every future invoice), so picking them here is
-  // just editing that profile inline instead of a separate screen.
+  // Logo and colour belong to the business, not to this invoice: saved at once.
   async function pickLogo() {
     const file = await pickFile();
     if (!file) return;
@@ -138,50 +156,40 @@ export default function NewInvoice() {
       setLogoUrl(url);
       await saveSevigoBusinessProfile({ logoUrl: url });
     } catch (e: any) {
-      setError(e.message ?? tr('Échec du téléversement du logo.'));
+      setProblem({ field: 'look', message: e.message ?? tr('Échec du téléversement du logo.') });
     } finally {
       setUploadingLogo(false);
     }
   }
-
-  async function pickColor(c: string) {
+  function pickColor(c: string) {
     setBrandColor(c);
     saveSevigoBusinessProfile({ brandColor: c }).catch(reportError);
   }
 
-  function validate(): string {
-    if (!clientName.trim()) return tr('Indiquez le nom du client.');
-    const priced = lines.map((l, i) => ({ l, n: i + 1, price: toInt(l.unitPrice) > 0 }));
-    const noDesc = priced.find(x => x.price && !x.l.description.trim());
-    if (noDesc) {
-      setBadLine(noDesc.l.id);
-      return tr("Article {n} : il manque la description. Écrivez ce que vous facturez (par exemple « Installation électrique ») dans le champ « Description » en haut de l'article.", { n: noDesc.n });
+  function validate(): Problem | null {
+    if (!clientName.trim()) return { field: 'client', message: tr('Indiquez le nom du client.') };
+    // Extra lines left empty are ignored.
+    const used = lines.filter(l => l.description.trim() || toInt(l.unitPrice) > 0);
+    for (const l of used.length ? used : lines.slice(0, 1)) {
+      if (!l.description.trim()) return { field: `${l.id}:description`, message: tr('Écrivez ce que vous facturez.') };
+      if (toDecimal(l.quantity) <= 0) return { field: `${l.id}:quantity`, message: tr('Plus que 0') };
+      if (toInt(l.unitPrice) <= 0) return { field: `${l.id}:unitPrice`, message: tr('Indiquez le prix.') };
     }
-    const noPrice = priced.find(x => x.l.description.trim() && !x.price);
-    if (noPrice) {
-      setBadLine(noPrice.l.id);
-      return tr('Article {n} : il manque le prix unitaire. Indiquez le prix d\'une unité dans le champ « Prix unitaire ».', { n: noPrice.n });
-    }
-    if (items.length === 0) {
-      setBadLine(lines[0]?.id ?? null);
-      return tr("Ajoutez au moins un article : remplissez sa description (ce que vous facturez), sa quantité et son prix unitaire.");
-    }
-    const noQty = priced.find(x => x.l.description.trim() && toDecimal(x.l.quantity) <= 0);
-    if (noQty) {
-      setBadLine(noQty.l.id);
-      return tr('Article {n} : indiquez une quantité supérieure à 0.', { n: noQty.n });
-    }
-    setBadLine(null);
-    if (toDecimal(discountPct) > 100) return tr('La réduction ne peut pas dépasser 100 %.');
-    if (totals.total <= 0) return tr('Le total de la facture doit être supérieur à 0 F.');
-    if (dueChoice === 'custom' && !dueDate) return tr("Indiquez une date d'échéance valide au format JJ/MM/AAAA, aujourd'hui ou plus tard.");
-    return '';
+    if (toDecimal(discountPct) > 100) return { field: 'discount', message: tr('La réduction ne peut pas dépasser 100 %.') };
+    if (totals.total <= 0) return { field: 'discount', message: tr('Le total de la facture doit être supérieur à 0 F.') };
+    if (dueChoice === 'custom' && !dueDate) return { field: 'due', message: tr("Indiquez une date d'échéance valide au format JJ/MM/AAAA, aujourd'hui ou plus tard.") };
+    return null;
   }
 
   async function createInvoice() {
-    const v = validate();
-    if (v) { setError(v); return; }
-    setError('');
+    const p = validate();
+    setProblem(p);
+    if (p) {
+      if (p.field === 'discount') setDiscountOpen(true);
+      const at = top.current[p.field.split(':')[0]] ?? (p.field.includes(':') ? top.current.lines : undefined);
+      if (at !== undefined) scroll.current?.scrollTo({ y: Math.max(0, at - 12), animated: true });
+      return;
+    }
     setCreating(true);
     try {
       // Remember a new client for next time (never blocks the invoice).
@@ -202,279 +210,248 @@ export default function NewInvoice() {
         template,
         dueDate: dueDate?.toISOString() ?? null,
       });
-
+      clearInvoiceDraft();
       // A generation fee locks the invoice until paid: it opens on the payment.
       router.replace({
         pathname: '/sevigo/invoice/[id]',
         params: { id: invoice.id, created: '1', ...(invoice.status === 'pending_fee' ? { pay: '1' } : {}) },
       });
     } catch (e: any) {
-      setError(e.message ?? tr('Échec de la création de la facture.'));
+      setProblem({ field: 'create', message: e.message ?? tr('Échec de la création de la facture.') });
     } finally {
       setCreating(false);
     }
   }
 
+  const errorOf = (field: string) => (problem?.field === field ? problem.message : undefined);
+  const place = (key: string) => (e: { nativeEvent: { layout: { y: number } } }) => { top.current[key] = e.nativeEvent.layout.y; };
+  const reduced = totals.subtotal - totals.total;
+
   return (
-    <SafeAreaView style={styles.safe} edges={['top']}>
-      <View style={[styles.header, inset]}>
-        <Pressable accessibilityRole="button" accessibilityLabel={tr('Retour')} style={[styles.back, shadow.sm]} onPress={() => sevigoBack(router)}>
-          <ArrowLeft size={22} color={colors.encre} />
-        </Pressable>
-        <Text style={[text.h2, { color: colors.encre }]}>{tr('Nouvelle facture')}</Text>
-        <View style={{ width: 44 }} />
-      </View>
+    <SafeAreaView style={s.safe} edges={['top']}>
+      <ScreenHeader title={tr('Nouvelle facture')} back="always" />
 
       <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
-        <ScrollView contentContainerStyle={[styles.scroll, inset]} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-          <Field label={tr('Client')}>
-            <Pressable accessibilityRole="button" style={styles.savedClientBtn} onPress={() => setPickerOpen(true)}>
-              <Users size={16} color={colors.vert} />
-              <Text style={[text.small, { color: colors.vertDark }]}>{savedClientId ? tr('Changer de client enregistré') : tr('Choisir un client enregistré')}</Text>
-            </Pressable>
-            <TextInput style={styles.input} placeholder={tr('Nom du client / entreprise')} placeholderTextColor={colors.textMuted} value={clientName} onChangeText={t => { setClientName(t); setError(''); }} />
-            <TextInput style={styles.input} placeholder={tr('Email (facultatif)')} placeholderTextColor={colors.textMuted} value={clientEmail} onChangeText={setClientEmail} keyboardType="email-address" autoCapitalize="none" />
-            <TextInput style={styles.input} placeholder={tr('Téléphone (facultatif)')} placeholderTextColor={colors.textMuted} value={clientContact} onChangeText={setClientContact} keyboardType="phone-pad" />
-            {!savedClientId && (
-              <Pressable accessibilityRole="button" style={styles.saveClientRow} onPress={() => setSaveNewClient(v => !v)}>
-                <View style={[styles.checkbox, saveNewClient && styles.checkboxOn]}>{saveNewClient && <Check size={13} color={colors.white} strokeWidth={3} />}</View>
-                <Text style={[text.small, { color: colors.encre, flex: 1 }]}>{tr('Enregistrer ce client pour la prochaine fois')}</Text>
-              </Pressable>
+        <View style={[{ flex: 1 }, beside && [styles.columns, inset]]}>
+          <ScrollView ref={scroll} style={{ flex: 1 }} contentContainerStyle={[s.scroll, beside ? { paddingHorizontal: 3 } : inset]} keyboardShouldPersistTaps="handled">
+            {kept && (
+              <View style={styles.kept}>
+                <Text style={[text.small, { color: colors.encre, flex: 1 }]}>{tr('Votre facture en cours a été gardée.')}</Text>
+                <Pressable accessibilityRole="button" style={tapArea} onPress={startOver}><Text style={[type.field, { color: colors.vertDark }]}>{tr('Recommencer')}</Text></Pressable>
+              </View>
             )}
-          </Field>
 
-          <Field label={tr('Articles')}>
-            <View style={{ gap: spacing.sm }}>
-              {lines.map(l => (
-                <View key={l.id} style={[styles.lineCard, shadow.sm]}>
-                  <Text style={[text.label, { color: badLine === l.id && !l.description.trim() ? colors.terreDark : colors.textMuted }]}>{tr('DESCRIPTION (CE QUE VOUS FACTUREZ)')}</Text>
-                  <TextInput
-                    style={[styles.lineDesc, badLine === l.id && !l.description.trim() && { borderColor: colors.terre }]}
-                    placeholder={tr('Ex. : Installation électrique')}
-                    placeholderTextColor={colors.textMuted}
-                    value={l.description}
-                    onChangeText={t => { updateLine(l.id, { description: t }); if (badLine === l.id) setBadLine(null); }}
-                  />
-                  <View style={styles.lineRow}>
-                    <TextInput
-                      style={styles.lineQty}
-                      placeholder={tr('Qté')}
-                      placeholderTextColor={colors.textMuted}
-                      value={l.quantity}
-                      onChangeText={t => updateLine(l.id, { quantity: t })}
-                      keyboardType="numeric"
-                    />
-                    <Text style={[text.small, { color: colors.textMuted }]}>{tr('×')}</Text>
-                    <TextInput
-                      style={styles.linePrice}
-                      placeholder={tr('Prix unitaire')}
-                      placeholderTextColor={colors.textMuted}
-                      value={l.unitPrice}
-                      onChangeText={t => updateLine(l.id, { unitPrice: t })}
-                      keyboardType="numeric"
-                    />
-                    <Pressable accessibilityRole="button" accessibilityLabel={tr('Supprimer')} onPress={() => removeLine(l.id)} hitSlop={8} disabled={lines.length === 1}>
-                      <Trash2 size={17} color={lines.length === 1 ? colors.border : colors.terre} />
+            <View onLayout={place('client')}>
+              <Card style={styles.section}>
+                <View style={styles.sectionHead}>
+                  <Text role="heading" style={type.section}>{tr('Client')}</Text>
+                  {clients.length > 0 && (
+                    <Pressable accessibilityRole="button" style={styles.link} onPress={() => setPickerOpen(true)}>
+                      <Users size={17} color={colors.vertDark} />
+                      <Text style={[type.field, { color: colors.vertDark }]}>{tr('Mes clients')}</Text>
                     </Pressable>
-                  </View>
+                  )}
                 </View>
-              ))}
+                <TextField
+                  label={tr('Nom')} placeholder={tr('Nom du client / entreprise')} value={clientName} error={errorOf('client')}
+                  // Another name is another client: the saved one is no longer the one invoiced.
+                  onChangeText={t => { setClientName(t); setSavedClientId(undefined); setProblem(null); }}
+                />
+                {suggestions.length > 0 && (
+                  <View style={styles.suggestions}>
+                    {suggestions.map((c, i) => (
+                      <Pressable key={c.id} accessibilityRole="button" style={({ pressed }) => [styles.suggestion, i > 0 && styles.line, pressed && { backgroundColor: colors.surface }]} onPress={() => applyClient(c)}>
+                        <Text style={[text.bodyMd, { color: colors.encre, flexShrink: 1 }]} numberOfLines={1}>{c.name}</Text>
+                        <Text style={type.meta} numberOfLines={1}>{c.phone ?? c.email ?? ''}</Text>
+                      </Pressable>
+                    ))}
+                  </View>
+                )}
+                <View style={styles.pair}>
+                  <TextField fieldStyle={styles.half} label={tr('Téléphone')} placeholder={tr('Pour WhatsApp et mobile money')} value={clientContact} onChangeText={setClientContact} keyboardType="phone-pad" />
+                  <TextField fieldStyle={styles.half} label={tr('E-mail')} placeholder={tr('Facultatif')} value={clientEmail} onChangeText={setClientEmail} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} />
+                </View>
+                {!savedClientId && (
+                  <Pressable role="checkbox" aria-checked={saveNewClient} style={styles.checkRow} onPress={() => setSaveNewClient(v => !v)}>
+                    <View style={[styles.checkbox, saveNewClient && styles.checkboxOn]}>{saveNewClient && <Check size={14} color={colors.white} strokeWidth={3} />}</View>
+                    <Text style={[text.small, { color: colors.encre, flex: 1 }]}>{tr('Enregistrer ce client pour la prochaine fois')}</Text>
+                  </Pressable>
+                )}
+              </Card>
             </View>
-            <Pressable accessibilityRole="button" style={styles.addLine} onPress={() => setLines(ls => [...ls, newLine()])}>
-              <Plus size={16} color={colors.vert} />
-              <Text style={[text.small, { color: colors.vertDark }]}>{tr('Ajouter un article')}</Text>
-            </Pressable>
-          </Field>
 
-          <Field label={tr('Réduction (facultatif)')}>
-            <View style={styles.discountRow}>
-              <TextInput style={[styles.input, styles.discountInput]} placeholder={tr('% sur le total')} placeholderTextColor={colors.textMuted} value={discountPct} onChangeText={setDiscountPct} keyboardType="numeric" />
-              <TextInput style={[styles.input, styles.discountInput]} placeholder={tr('Montant fixe (F)')} placeholderTextColor={colors.textMuted} value={discountFlat} onChangeText={setDiscountFlat} keyboardType="numeric" />
+            <View onLayout={place('lines')}>
+              <Card style={styles.section}>
+                <Text role="heading" style={type.section}>{tr('Ce que vous facturez')}</Text>
+                {lines.map((l, i) => (
+                  <View key={l.id} style={[styles.item, i > 0 && styles.itemNext]}>
+                    <TextField
+                      label={lines.length > 1 ? tr('Article {n}', { n: i + 1 }) : tr('Description')} placeholder={tr('Ex. : Installation électrique')}
+                      value={l.description} error={errorOf(`${l.id}:description`)} onChangeText={t => updateLine(l.id, { description: t })}
+                    />
+                    <View style={styles.amounts}>
+                      <TextField
+                        fieldStyle={{ width: 84 }} style={{ textAlign: 'center' }} label={tr('Quantité')} value={l.quantity} error={errorOf(`${l.id}:quantity`)}
+                        onChangeText={t => updateLine(l.id, { quantity: t })} keyboardType="decimal-pad" selectTextOnFocus
+                      />
+                      <TextField
+                        fieldStyle={{ flex: 1, minWidth: 0 }} label={tr('Prix unitaire (F)')} placeholder="0" value={l.unitPrice} error={errorOf(`${l.id}:unitPrice`)}
+                        onChangeText={t => updateLine(l.id, { unitPrice: typedAmount(t) })} keyboardType="number-pad"
+                      />
+                      {lines.length > 1 && (
+                        <Pressable accessibilityRole="button" accessibilityLabel={tr('Supprimer l’article {n}', { n: i + 1 })} style={styles.remove} onPress={() => { setLines(ls => ls.filter(x => x.id !== l.id)); setProblem(null); }}>
+                          <Trash2 size={19} color={colors.terreDark} />
+                        </Pressable>
+                      )}
+                    </View>
+                    {/* With several lines or several units, what this one adds up to */}
+                    {(lines.length > 1 || toDecimal(l.quantity) !== 1) && toInt(l.unitPrice) > 0 && (
+                      <View style={styles.sumRow}>
+                        <Text style={type.meta}>{l.quantity || 0} × {money(toInt(l.unitPrice))}</Text>
+                        <Text style={type.amount}>{money(Math.round(toDecimal(l.quantity) * toInt(l.unitPrice)))}</Text>
+                      </View>
+                    )}
+                  </View>
+                ))}
+                <MiniButton icon={Plus} label={tr('Ajouter un article')} onPress={() => setLines(ls => [...ls, newLine()])} />
+              </Card>
             </View>
-          </Field>
 
-          <Field label={tr('Échéance (facultatif)')}>
-            <View style={styles.dueChips}>
-              {[
-                { key: 'none' as const, label: tr('Aucune') },
-                ...DUE_DAYS.map(d => ({ key: d, label: tr('{n} jours', { n: d }) })),
-                { key: 'custom' as const, label: tr('Autre date') },
-              ].map(c => (
-                <Pressable accessibilityRole="button" key={c.key} style={[styles.dueChip, dueChoice === c.key && styles.dueChipOn]} onPress={() => { setDueChoice(c.key); setError(''); }}>
-                  <Text style={[text.small, { color: dueChoice === c.key ? colors.white : colors.encre }]}>{c.label}</Text>
-                </Pressable>
-              ))}
+            <View onLayout={place('due')}>
+              <Card style={styles.section}>
+                <Text role="heading" style={type.section}>{tr('Date limite de paiement')}</Text>
+                <Choice
+                  label={tr('Date limite de paiement')} value={dueChoice} onChange={k => { setDueChoice(k); setProblem(null); }}
+                  options={[
+                    { key: 'none', label: tr('Aucune') },
+                    ...DUE_DAYS.map(d => ({ key: d, label: tr('{n} jours', { n: d }) })),
+                    { key: 'custom', label: tr('Autre date') },
+                  ]}
+                />
+                {dueChoice === 'custom' && (
+                  <TextField label={tr('Date')} placeholder={tr('JJ/MM/AAAA')} value={dueText} error={errorOf('due')} onChangeText={t => { setDueText(formatDateInput(t)); setProblem(null); }} keyboardType="number-pad" maxLength={10} />
+                )}
+                {!!dueDate && <Text style={type.meta}>{tr('À payer au plus tard le {date}', { date: longDate(dueDate) })}</Text>}
+              </Card>
             </View>
-            {dueChoice === 'custom' && (
-              <TextInput
-                style={styles.input}
-                placeholder={tr('JJ/MM/AAAA')}
-                placeholderTextColor={colors.textMuted}
-                value={dueText}
-                onChangeText={t => { setDueText(formatDateInput(t)); setError(''); }}
-                keyboardType="numeric"
-                maxLength={10}
-              />
+
+            <View onLayout={place('discount')}>
+              <Fold icon={Tag} title={tr('Réduction')} value={reduced > 0 ? `−${money(Math.round(reduced))}` : tr('Facultatif')} open={discountOpen} onToggle={() => setDiscountOpen(v => !v)}>
+                <View style={styles.pair}>
+                  <TextField fieldStyle={styles.half} label={tr('En pourcentage (%)')} placeholder="0" value={discountPct} onChangeText={t => { setDiscountPct(t); setProblem(null); }} keyboardType="decimal-pad" />
+                  <TextField fieldStyle={styles.half} label={tr('En montant (F)')} placeholder="0" value={discountFlat} onChangeText={t => { setDiscountFlat(typedAmount(t)); setProblem(null); }} keyboardType="number-pad" />
+                </View>
+                {!!errorOf('discount') && <Text style={s.fieldError}>{errorOf('discount')}</Text>}
+              </Fold>
+            </View>
+
+            <Fold icon={Palette} title={tr('Apparence')} value={tr('Logo, couleur, modèle')} open={lookOpen} onToggle={() => setLookOpen(v => !v)}>
+              <BrandPicker logoUrl={logoUrl} onLogo={pickLogo} uploading={uploadingLogo} color={brandColor} onColor={pickColor} />
+              <Text style={type.meta}>{tr('Le logo et la couleur servent pour toutes vos factures.')}</Text>
+              {!!errorOf('look') && <Text style={s.fieldError}>{errorOf('look')}</Text>}
+              <Field label={tr('Modèle')}>
+                <View role="radiogroup" aria-label={tr('Modèle')} style={{ flexDirection: 'row', gap: spacing.md }}>
+                  {TEMPLATES.map(t => (
+                    <Pressable key={t.key} role="radio" aria-checked={template === t.key} style={{ flex: 1, gap: 6, maxWidth: 170 }} onPress={() => setTemplate(t.key)}>
+                      <TemplatePreview kind={t.key} color={brandColor} selected={template === t.key} />
+                      <Text style={[type.field, { textAlign: 'center' }, template !== t.key && { color: colors.textMuted }]}>{t.label}</Text>
+                    </Pressable>
+                  ))}
+                </View>
+              </Field>
+            </Fold>
+          </ScrollView>
+
+          <View style={beside ? styles.aside : [styles.footer, inset]}>
+            {beside && <Text role="heading" style={type.section}>{tr('Résumé')}</Text>}
+            {beside && (priced.some(p => p.unitPrice > 0) || reduced > 0) && (
+              <View style={{ gap: spacing.sm }}>
+                {priced.filter(p => p.unitPrice > 0).map(p => (
+                  <View key={p.id} style={styles.sumRow}>
+                    <Text style={[type.meta, { flex: 1 }]} numberOfLines={1}>{p.quantity} × {p.description || tr('Article')}</Text>
+                    <Text style={[type.meta, { color: colors.encre }]}>{money(Math.round(p.quantity * p.unitPrice))}</Text>
+                  </View>
+                ))}
+                {reduced > 0 && (
+                  <View style={styles.sumRow}><Text style={[type.meta, { flex: 1 }]}>{tr('Réduction')}</Text><Text style={[type.meta, { color: colors.terreDark }]}>−{money(Math.round(reduced))}</Text></View>
+                )}
+              </View>
             )}
-            {!!dueDate && (
-              <Text style={[text.small, { color: colors.textMuted }]}>
-                {tr('À payer au plus tard le {date}', { date: dueDate.toLocaleDateString(locale(), { day: 'numeric', month: 'long', year: 'numeric' }) })}
+            <View style={[styles.sumRow, beside && styles.asideTotal]}>
+              <Text style={[text.bodyMd, { color: colors.encre }]}>{tr('Total')}</Text>
+              <Text style={type.figure}>{money(totals.total)}</Text>
+            </View>
+            {fee > 0 && usage && (
+              <Text style={[type.meta, { color: colors.encre }]}>
+                {tr('Vos {n} factures incluses ce mois-ci sont utilisées : celle-ci coûtera {fee}.', { n: planById(usage.planId).includedInvoices ?? 0, fee: money(fee) })}
               </Text>
             )}
-          </Field>
-
-          <Field label={tr('Personnaliser')}>
-            <View style={styles.customizeRow}>
-              <Pressable accessibilityRole="button" accessibilityLabel={tr('Ajouter une photo')} style={styles.logoPicker} onPress={pickLogo} disabled={uploadingLogo}>
-                {logoUrl
-                  ? <Image source={{ uri: logoUrl }} style={styles.logoImg} resizeMode="contain" />
-                  : <Camera size={20} color={colors.textMuted} />}
-              </Pressable>
-              <View style={styles.colorSwatches}>
-                {BRAND_COLORS.map(c => (
-                  <Pressable accessibilityRole="button" accessibilityLabel={tr('Choisir cette couleur')}
-                    key={c}
-                    style={[styles.swatch, { backgroundColor: c }, brandColor === c && styles.swatchActive]}
-                    onPress={() => pickColor(c)}
-                  >
-                    {brandColor === c && <Check size={14} color={colors.white} />}
-                  </Pressable>
-                ))}
-              </View>
-            </View>
-          </Field>
-
-          <Field label={tr('Modèle')}>
-            <View style={styles.templateRow}>
-              {TEMPLATES.map(t => (
-                <Pressable accessibilityRole="button" key={t.key} style={styles.templatePreviewWrap} onPress={() => setTemplate(t.key)}>
-                  <TemplatePreview kind={t.key} color={brandColor} logoUrl={logoUrl} selected={template === t.key} />
-                  <Text style={[text.small, { color: template === t.key ? colors.encre : colors.textMuted, marginTop: 6, textAlign: 'center' }]}>{t.label}</Text>
-                </Pressable>
-              ))}
-            </View>
-          </Field>
-
-          <View style={[styles.totalsCard, shadow.card]}>
-            <View style={styles.totalRow}>
-              <Text style={[text.small, { color: colors.textMuted }]}>{tr('Sous-total')}</Text>
-              <Text style={[text.bodyMd, { color: colors.encre }]}>{totals.subtotal.toLocaleString(locale())} {tr('F')}</Text>
-            </View>
-            <View style={styles.totalRow}>
-              <Text style={[text.h3, { color: colors.encre }]}>{tr('Total')}</Text>
-              <Text style={[text.h3, { color: colors.vertDark }]}>{totals.total.toLocaleString(locale())} {tr('F')}</Text>
-            </View>
+            {/* Next to the button, so it is seen wherever the form is scrolled to */}
+            {!!problem && <Text accessibilityLiveRegion="polite" style={s.fieldError}>{problem.field === 'create' ? problem.message : tr('Il manque une information : {what}', { what: problem.message })}</Text>}
+            <Button label={creating ? tr('Création…') : tr('Créer la facture')} onPress={createInvoice} loading={creating} />
           </View>
-        </ScrollView>
+        </View>
       </KeyboardAvoidingView>
-
-      <View style={[styles.footer, inset]}>
-        {/* Next to the button, so it is seen wherever the form is scrolled to */}
-        {!!error && <Text style={styles.error}>{error}</Text>}
-        <Button label={creating ? tr('Création…') : tr('Créer la facture')} onPress={createInvoice} loading={creating} />
-      </View>
       <ClientPicker visible={pickerOpen} onClose={() => setPickerOpen(false)} onSelect={applyClient} />
     </SafeAreaView>
   );
 }
 
-function TemplatePreview({ kind, color, logoUrl, selected }: {
-  kind: SevigoInvoiceTemplate; color: string; logoUrl: string | null; selected: boolean;
+/** What most invoices don't need, one line until it is wanted. */
+function Fold({ icon: Icon, title, value, open, onToggle, children }: {
+  icon: typeof Tag; title: string; value: string; open: boolean; onToggle: () => void; children: React.ReactNode;
 }) {
   return (
-    <View style={[styles.preview, selected && { borderColor: color, borderWidth: 2 }]}>
-      {kind === 'classic' && (
-        <>
-          <View style={[styles.previewHeaderBar, { backgroundColor: colors.encre }]}>
-            <PreviewLogo logoUrl={logoUrl} tint={colors.creme} />
-          </View>
-          <View style={styles.previewLines}>
-            <View style={[styles.previewLine, { width: '70%' }]} />
-            <View style={[styles.previewLine, { width: '50%' }]} />
-            <View style={[styles.previewLine, { width: '60%', backgroundColor: color }]} />
-          </View>
-        </>
-      )}
-      {kind === 'modern' && (
-        <>
-          <View style={[styles.previewHeaderBar, { backgroundColor: color, borderRadius: 8 }]}>
-            <PreviewLogo logoUrl={logoUrl} tint={colors.white} />
-          </View>
-          <View style={styles.previewLines}>
-            <View style={[styles.previewLine, { width: '80%' }]} />
-            <View style={[styles.previewLine, { width: '55%' }]} />
-            <View style={[styles.previewLine, { width: '40%', backgroundColor: color }]} />
-          </View>
-        </>
-      )}
-      {kind === 'minimal' && (
-        <>
-          <View style={styles.previewMinimalHead}>
-            <PreviewLogo logoUrl={logoUrl} tint={color} small />
-            <View style={[styles.previewMinimalLine, { backgroundColor: color }]} />
-          </View>
-          <View style={styles.previewLines}>
-            <View style={[styles.previewLine, { width: '90%', backgroundColor: '#EEE' }]} />
-            <View style={[styles.previewLine, { width: '65%', backgroundColor: '#EEE' }]} />
-          </View>
-        </>
-      )}
-    </View>
+    <Card style={{ padding: 0 }}>
+      <Pressable accessibilityRole="button" aria-expanded={open} style={styles.foldHead} onPress={onToggle}>
+        <Icon size={19} color={colors.vertDark} />
+        <Text style={[text.bodyMd, { color: colors.encre }]}>{title}</Text>
+        <Text style={[type.meta, { flex: 1, textAlign: 'right' }]} numberOfLines={1}>{value}</Text>
+        {open ? <ChevronUp size={18} color={colors.textMuted} /> : <ChevronDown size={18} color={colors.textMuted} />}
+      </Pressable>
+      {open && <View style={styles.foldBody}>{children}</View>}
+    </Card>
   );
 }
 
-function PreviewLogo({ logoUrl, tint, small }: { logoUrl: string | null; tint: string; small?: boolean }) {
-  const size = small ? 14 : 18;
-  if (logoUrl) return <Image source={{ uri: logoUrl }} style={{ width: size, height: size, borderRadius: 3 }} resizeMode="cover" />;
-  return <View style={{ width: size, height: size, borderRadius: 3, backgroundColor: tint, opacity: 0.85 }} />;
-}
-
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
+/** The printed page in small: see documentHtml in src/lib/sevigo/document.ts. */
+function TemplatePreview({ kind, color, selected }: { kind: SevigoInvoiceTemplate; color: string; selected: boolean }) {
+  const accent = kind === 'minimal' ? colors.encre : color;
+  const bar = (width: `${number}%`, backgroundColor = '#E7E2D6', height = 5) => <View style={{ width, height, borderRadius: 2, backgroundColor }} />;
   return (
-    <View style={{ gap: spacing.sm }}>
-      <Text style={[text.label, { color: colors.textMuted }]}>{label.toUpperCase()}</Text>
-      {children}
+    <View style={[styles.preview, selected && { borderColor: colors.encre, borderWidth: 2, padding: 9 }]}>
+      <View style={styles.sumRow}>{bar('30%', '#CFC9BA', 8)}{bar('26%', accent, 8)}</View>
+      {bar('100%', kind === 'minimal' ? '#CFC9BA' : accent, kind === 'minimal' ? 1 : 3)}
+      {bar('100%', kind === 'modern' ? accent : '#E7E2D6', kind === 'modern' ? 10 : 5)}
+      {bar('80%')}{bar('65%')}
+      <View style={{ alignItems: 'flex-end' }}>{bar('44%', accent, kind === 'modern' ? 12 : 7)}</View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  saveClientRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 },
-  checkbox: { width: 20, height: 20, borderRadius: 5, borderWidth: 1.5, borderColor: colors.border, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' },
-  checkboxOn: { backgroundColor: colors.vertDark, borderColor: colors.vert },
-  savedClientBtn: { flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'flex-start', backgroundColor: '#F2FBF6', borderWidth: 1, borderColor: colors.vert, borderRadius: radii.pill, paddingHorizontal: spacing.md, paddingVertical: 8 },
-  safe: { flex: 1, backgroundColor: colors.creme },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
-  back: { width: 44, height: 44, borderRadius: radii.md, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' },
-  scroll: { padding: spacing.xl, gap: spacing.xl, paddingBottom: spacing.xl },
-  input: { backgroundColor: colors.white, borderWidth: 1, borderColor: 'rgba(6,41,31,0.05)', borderRadius: radii.lg, paddingHorizontal: spacing.lg, height: 48, ...text.body, color: colors.encre, ...shadow.sm },
-  lineCard: { backgroundColor: colors.white, borderRadius: radii.lg, padding: spacing.md, gap: spacing.sm, borderWidth: 1, borderColor: 'rgba(6,41,31,0.05)' },
-  lineDesc: { ...text.body, color: colors.encre, height: 44, backgroundColor: colors.surface, borderRadius: radii.sm, borderWidth: 1, borderColor: colors.border, paddingHorizontal: spacing.md },
-  lineRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  lineQty: { width: 50, height: 36, backgroundColor: colors.surface, borderRadius: radii.sm, textAlign: 'center', color: colors.encre, ...text.small },
-  linePrice: { flex: 1, height: 36, backgroundColor: colors.surface, borderRadius: radii.sm, paddingHorizontal: spacing.md, color: colors.encre, ...text.small },
-  addLine: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, justifyContent: 'center', height: 40, marginTop: spacing.sm },
-  discountRow: { flexDirection: 'row', gap: spacing.md },
-  discountInput: { flex: 1, minWidth: 0 },
-  dueChips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  dueChip: { paddingHorizontal: spacing.md, height: 40, borderRadius: radii.pill, backgroundColor: colors.white, borderWidth: 1, borderColor: 'rgba(6,41,31,0.05)', alignItems: 'center', justifyContent: 'center' },
-  dueChipOn: { backgroundColor: colors.encre, borderColor: colors.encre },
-  customizeRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  logoPicker: { width: 52, height: 52, borderRadius: radii.md, backgroundColor: colors.white, borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.border, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-  logoImg: { width: '100%', height: '100%' },
-  colorSwatches: { flexDirection: 'row', gap: spacing.sm, flex: 1, flexWrap: 'wrap' },
-  swatch: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: 'transparent' },
-  swatchActive: { borderColor: colors.encre },
-  templateRow: { flexDirection: 'row', gap: spacing.md },
-  templatePreviewWrap: { flex: 1 },
-  preview: { height: 100, borderRadius: radii.md, backgroundColor: colors.white, borderWidth: 1, borderColor: 'rgba(6,41,31,0.08)', padding: spacing.sm, gap: spacing.sm, overflow: 'hidden' },
-  previewHeaderBar: { height: 22, borderRadius: 4, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 6 },
-  previewLines: { gap: 5, paddingTop: 2 },
-  previewLine: { height: 5, borderRadius: 2, backgroundColor: '#E7E2D6' },
-  previewMinimalHead: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  previewMinimalLine: { flex: 1, height: 2, borderRadius: 1 },
-  totalsCard: { backgroundColor: colors.white, borderRadius: radii.xl, padding: spacing.lg, gap: spacing.sm },
-  totalRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  error: { color: colors.terreDark, fontSize: 14, textAlign: 'center', marginBottom: spacing.sm },
-  footer: { padding: spacing.xl, borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: colors.creme },
+  columns: { flexDirection: 'row', gap: spacing.xl },
+  section: { gap: spacing.lg },
+  sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
+  link: { flexDirection: 'row', alignItems: 'center', gap: 6, ...tapArea },
+  kept: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: colors.surface, borderRadius: radii.md, paddingHorizontal: spacing.lg, minHeight: 48 },
+  suggestions: { marginTop: -spacing.sm, borderRadius: radii.md, borderWidth: 1, borderColor: colors.border, overflow: 'hidden' },
+  suggestion: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md, minHeight: 48, paddingHorizontal: spacing.md, backgroundColor: colors.white },
+  line: { borderTopWidth: 1, borderTopColor: colors.border },
+  pair: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
+  half: { flexGrow: 1, flexShrink: 1, flexBasis: 200, minWidth: 0 },
+  checkRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44, marginVertical: -spacing.sm },
+  checkbox: { width: 24, height: 24, borderRadius: 6, borderWidth: 1.5, borderColor: '#CFC9BA', backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' },
+  checkboxOn: { backgroundColor: colors.vertDark, borderColor: colors.vertDark },
+  item: { gap: spacing.md },
+  itemNext: { borderTopWidth: 1, borderTopColor: colors.border, paddingTop: spacing.lg },
+  amounts: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md },
+  remove: { width: 48, height: 48, marginTop: 26, borderRadius: radii.md, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
+  sumRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.md },
+  foldHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 56, paddingHorizontal: spacing.lg },
+  foldBody: { paddingHorizontal: spacing.lg, paddingBottom: spacing.lg, gap: spacing.lg },
+  preview: { height: 104, borderRadius: radii.md, backgroundColor: colors.white, borderWidth: 1, borderColor: colors.border, padding: 10, gap: 7, overflow: 'hidden' },
+  aside: { width: 340, alignSelf: 'flex-start', backgroundColor: colors.white, borderRadius: radii.lg, borderWidth: 1, borderColor: colors.border, padding: spacing.xl, gap: spacing.lg },
+  asideTotal: { borderTopWidth: 1, borderTopColor: colors.border, paddingTop: spacing.lg },
+  footer: { paddingHorizontal: spacing.lg, paddingVertical: spacing.md, gap: spacing.sm, borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: colors.white },
 });

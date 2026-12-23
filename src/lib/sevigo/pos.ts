@@ -5,7 +5,6 @@
 // sends only product ids and quantities. See supabase/migration_sevigo_pos.sql.
 import { supabase } from '../supabase';
 import { hasSupabase, currentUser } from '../api/shared';
-import { reportError } from '../reportError';
 
 import { tr } from '../../i18n';
 export type SevigoProduct = {
@@ -45,7 +44,7 @@ export async function fetchProducts(includeArchived = false): Promise<SevigoProd
   let q = supabase.from('sevigo_products').select('*').order('name', { ascending: true });
   if (!includeArchived) q = q.eq('active', true);
   const { data, error } = await q;
-  if (error) { reportError(error); return []; }
+  if (error) throw new Error(error.message);
   return (data ?? []).map(mapProduct);
 }
 
@@ -103,7 +102,7 @@ export async function fetchSales(limit = 100): Promise<SevigoSale[]> {
   const { data, error } = await supabase
     .from('sevigo_sales').select('*, sevigo_clients(name, email, phone), sevigo_sale_items(name, unit_price, qty, line_total)')
     .order('created_at', { ascending: false }).limit(limit);
-  if (error) { reportError(error); return []; }
+  if (error) throw new Error(error.message);
   return (data ?? []).map((s: any) => ({
     id: s.id, number: s.number, total: s.total, paymentMethod: s.payment_method, status: s.status,
     createdAt: s.created_at, clientName: s.sevigo_clients?.name ?? undefined,

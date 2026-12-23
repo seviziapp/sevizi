@@ -25,8 +25,8 @@ export function addWebStyles() {
     [data-field]:has(> input:focus-visible) { outline: 2px solid ${colors.vertDark}; }
     [data-field] > input:focus-visible { outline: none; }
     @media (hover: hover) {
-      button:not([disabled]), a, [role="link"], [role="button"] { transition: filter .15s ease; }
-      button:not([disabled]):hover, [role="link"]:hover, [role="button"]:not([aria-disabled="true"]):hover { filter: brightness(.96); }
+      button:not([disabled]), a, [role="link"], [role="button"], [role="radio"] { transition: filter .15s ease; }
+      button:not([disabled]):hover, [role="link"]:hover, [role="button"]:not([aria-disabled="true"]):hover, [role="radio"]:hover { filter: brightness(.96); }
       [role="navigation"] [role="link"]:hover { filter: brightness(1.35); }
     }
     @media (prefers-reduced-motion: reduce) {

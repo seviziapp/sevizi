@@ -1,44 +1,38 @@
+// Sèvi Go — one invoice: read it, send it, get it paid. Side by side on a wide
+// screen; on a phone the invoice comes first, then what to do with it.
 import React, { useEffect, useRef, useState } from 'react';
-import {
-  View, Text, StyleSheet, Pressable, ScrollView, ActivityIndicator, Platform, Share, AppState,
-} from 'react-native';
+import { View, Text, StyleSheet, ScrollView, ActivityIndicator, Platform, AppState } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
-import { ArrowLeft, Share2, Smartphone, Check, Lock, Ban, CalendarClock } from 'lucide-react-native';
-import { colors, text, radii, spacing, shadow } from '../../../src/theme/tokens';
+import { Ban, CalendarClock, Check, CheckCircle, FileText, Lock, Smartphone } from 'lucide-react-native';
+import { colors, text, radii, spacing } from '../../../src/theme/tokens';
 import { useLayout } from '../../../src/theme/responsive';
 import { Button } from '../../../src/components/Button';
 import { MobileMoneySheet } from '../../../src/components/MobileMoneySheet';
+import { DocumentActions } from '../../../src/components/DocumentActions';
+import { Card, Empty, LoadError, MiniButton, ScreenHeader, StatusPill, s, type } from '../../../src/components/sevigo/kit';
 import {
   fetchSevigoInvoice, updateSevigoInvoiceStatus, fetchSevigoBusinessProfile, cancelSevigoInvoice,
 } from '../../../src/lib/sevigo/api';
 import { paySevigoFee, requestSevigoInvoicePayment } from '../../../src/lib/payments';
 import { computeLineTotal } from '../../../src/lib/sevigo/types';
-import type { SevigoInvoice, SevigoInvoiceStatus, SevigoBusinessProfile } from '../../../src/lib/sevigo/types';
+import type { SevigoInvoice, SevigoBusinessProfile } from '../../../src/lib/sevigo/types';
+import { invoiceToDocument } from '../../../src/lib/sevigo/document';
+import { longDate, money } from '../../../src/lib/sevigo/format';
 import { reportError } from '../../../src/lib/reportError';
 import { sevigoBack } from '../../../src/lib/sevigo/nav';
 import { alert } from '../../../src/lib/alert';
-import { DocumentActions } from '../../../src/components/DocumentActions';
-import { invoiceToDocument } from '../../../src/lib/sevigo/document';
-
-import { tr, locale } from '../../../src/i18n';
-const STATUS_LABEL: Record<SevigoInvoiceStatus, { label: string; color: string }> = {
-  pending_fee: { get label() { return tr('Verrouillée'); }, color: colors.terreDark },
-  draft: { get label() { return tr('Brouillon'); }, color: colors.textMuted },
-  sent: { get label() { return tr('Envoyée'); }, color: colors.soleilDark },
-  paid: { get label() { return tr('Payée'); }, color: colors.vertDark },
-  overdue: { get label() { return tr('En retard'); }, color: colors.terreDark },
-  cancelled: { get label() { return tr('Annulée'); }, color: colors.textMuted },
-};
+import { tr } from '../../../src/i18n';
 
 export default function InvoiceDetail() {
-  const { inset } = useLayout('form');
+  const { inset, content } = useLayout('list');
+  const beside = content >= 760;
   const router = useRouter();
   // pay: just created and locked, so open straight on paying its fee.
   const { id, created, pay } = useLocalSearchParams<{ id: string; created?: string; pay?: string }>();
   const [invoice, setInvoice] = useState<SevigoInvoice | null>(null);
   const [biz, setBiz] = useState<SevigoBusinessProfile | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [state, setState] = useState<'loading' | 'ok' | 'failed'>('loading');
   const [requestingPayment, setRequestingPayment] = useState(false);
   const [unlocking, setUnlocking] = useState(false);
   // What the mobile money sheet is collecting: the fee (from the business) or
@@ -49,9 +43,8 @@ export default function InvoiceDetail() {
   function load() {
     if (!id) return;
     Promise.all([fetchSevigoInvoice(id), fetchSevigoBusinessProfile()])
-      .then(([inv, b]) => { setInvoice(inv); setBiz(b); })
-      .catch(reportError)
-      .finally(() => setLoading(false));
+      .then(([inv, b]) => { setInvoice(inv); setBiz(b); setState('ok'); })
+      .catch(e => { reportError(e); setState(v => (v === 'ok' ? v : 'failed')); });
   }
   useEffect(load, [id]);
 
@@ -61,7 +54,7 @@ export default function InvoiceDetail() {
   // A client may approve their payment while the app is in the background.
   useEffect(() => {
     if (Platform.OS === 'web') return;
-    const sub = AppState.addEventListener('change', state => { if (state === 'active') load(); });
+    const sub = AppState.addEventListener('change', st => { if (st === 'active') load(); });
     return () => sub.remove();
   }, [id]);
 
@@ -104,7 +97,7 @@ export default function InvoiceDetail() {
 
   function markPaidManually() {
     if (!invoice) return;
-    alert(tr('Marquer comme payée'), tr('Confirmez-vous avoir reçu {total} F en espèces ? Cette action ne peut pas être annulée.', { total: invoice.total.toLocaleString(locale()) }), [
+    alert(tr('Marquer comme payée'), tr('Confirmez-vous avoir reçu {total} en espèces ? Cette action ne peut pas être annulée.', { total: money(invoice.total) }), [
       { text: tr('Annuler'), style: 'cancel' },
       { text: tr('Confirmer'), onPress: async () => {
         try { await updateSevigoInvoiceStatus(invoice.id, 'paid'); load(); }
@@ -125,160 +118,124 @@ export default function InvoiceDetail() {
     ]);
   }
 
-  // Emailing a draft invoice marks it as sent (same as before).
-  async function markSentIfDraft() {
+  async function markSent() {
     if (invoice?.status === 'draft') { await updateSevigoInvoiceStatus(invoice.id, 'sent').catch(reportError); load(); }
   }
 
-  async function share() {
-    if (!invoice) return;
-    const lines = invoice.items.map(it => `${it.description} × ${it.quantity} — ${computeLineTotal(it).toLocaleString(locale())} F`);
-    const due = invoice.dueDate ? `\n${tr('Échéance : {date}', { date: new Date(invoice.dueDate).toLocaleDateString(locale()) })}` : '';
-    await Share.share({
-      message: tr('Facture {number} — {clientName}\n\n{v2}\n\nTotal : {v3} F', { number: invoice.number, clientName: invoice.clientName, v2: lines.join('\n'), v3: invoice.total.toLocaleString(locale()) }) + due,
-    }).catch(reportError);
-  }
-
-  if (loading) {
-    return (
-      <SafeAreaView style={styles.safe} edges={['top']}>
-        <ActivityIndicator color={colors.vert} style={{ marginTop: 80 }} />
-      </SafeAreaView>
-    );
-  }
   if (!invoice) {
     return (
-      <SafeAreaView style={styles.safe} edges={['top']}>
-        <View style={[styles.header, inset]}>
-          <Pressable accessibilityRole="button" accessibilityLabel={tr('Retour')} style={[styles.back, shadow.sm]} onPress={goBack}>
-            <ArrowLeft size={22} color={colors.encre} />
-          </Pressable>
-          <View style={{ width: 44 }} />
-        </View>
-        <Text style={[text.body, { color: colors.textMuted, textAlign: 'center', marginTop: 60 }]}>{tr('Facture introuvable.')}</Text>
+      <SafeAreaView style={s.safe} edges={['top']}>
+        <ScreenHeader title={tr('Facture')} back="always" onBack={goBack} />
+        {state === 'loading' ? <ActivityIndicator color={colors.vert} style={{ marginTop: 60 }} />
+          : state === 'failed' ? <View style={[{ paddingHorizontal: spacing.lg }, inset]}><LoadError onRetry={load} /></View>
+          : <Empty icon={FileText} title={tr('Facture introuvable.')} action={{ label: tr('Voir mes factures'), onPress: () => router.replace('/sevigo/invoices') }} />}
       </SafeAreaView>
     );
   }
 
-  const st = STATUS_LABEL[invoice.status];
   const locked = invoice.status === 'pending_fee';
   const cancelled = invoice.status === 'cancelled';
-  const cancelButton = (
-    <Button label={tr('Annuler cette facture')} variant="ghost" icon={<Ban size={18} color={colors.terre} />} onPress={cancelInvoice} style={locked ? { alignSelf: 'stretch' } : undefined} />
-  );
+  const paid = invoice.status === 'paid';
+  const late = invoice.status === 'overdue';
+  const due = invoice.dueDate ? longDate(invoice.dueDate) : '';
+  const fee = money(invoice.generationFee ?? 0);
+  const cancelButton = <Button label={tr('Annuler cette facture')} variant="danger" icon={<Ban size={18} color={colors.terreDark} />} onPress={cancelInvoice} />;
 
   return (
-    <SafeAreaView style={styles.safe} edges={['top']}>
-      <View style={[styles.header, inset]}>
-        <Pressable accessibilityRole="button" accessibilityLabel={tr('Retour')} style={[styles.back, shadow.sm]} onPress={goBack}>
-          <ArrowLeft size={22} color={colors.encre} />
-        </Pressable>
-        <Text style={[text.h2, { color: colors.encre }]}>{invoice.number}</Text>
-        {locked || cancelled || Platform.OS === 'web' ? <View style={{ width: 44 }} /> : (
-          <Pressable accessibilityRole="button" accessibilityLabel={tr('Partager')} style={[styles.back, shadow.sm]} onPress={share}>
-            <Share2 size={18} color={colors.encre} />
-          </Pressable>
-        )}
-      </View>
+    <SafeAreaView style={s.safe} edges={['top']}>
+      <ScreenHeader title={invoice.number} back="always" onBack={goBack} right={<StatusPill status={invoice.status} />} />
 
       {locked ? (
-        <View style={[styles.lockedWrap, inset]}>
-          <View style={styles.lockIcon}>
-            <Lock size={28} color={colors.terre} />
-          </View>
-          <Text style={[text.h2, { color: colors.encre, textAlign: 'center' }]}>{tr('Facture verrouillée')}</Text>
+        <ScrollView contentContainerStyle={styles.lockedWrap}>
+          <View style={styles.lockIcon}><Lock size={28} color={colors.terreDark} /></View>
+          <Text role="heading" style={[text.h2, { color: colors.encre, textAlign: 'center' }]}>{tr('Facture à débloquer')}</Text>
           <Text style={[text.body, { color: colors.textMuted, textAlign: 'center' }]}>
-            {tr('Payez les frais de génération (')}{(invoice.generationFee ?? 0).toLocaleString(locale())} {tr('F) pour débloquer, imprimer, envoyer par e-mail ou demander le paiement au client.')}</Text>
-          <Button
-            label={tr('Payer {v0} F et débloquer', { v0: (invoice.generationFee ?? 0).toLocaleString(locale()) })}
-            onPress={unlockWithFee}
-            loading={unlocking}
-            style={{ marginTop: spacing.lg, alignSelf: 'stretch' }}
-          />
-          {cancelButton}
-        </View>
+            {tr('Les factures incluses dans votre formule sont utilisées pour ce mois-ci. Payez {fee} pour envoyer celle-ci, l’imprimer et la faire payer.', { fee })}
+          </Text>
+          <View style={styles.lockedActions}>
+            <Button label={tr('Payer {fee} et débloquer', { fee })} onPress={unlockWithFee} loading={unlocking} />
+            <Button label={tr('Voir les formules')} variant="ghost" onPress={() => router.push('/sevigo/plan')} />
+            {cancelButton}
+          </View>
+        </ScrollView>
       ) : (
-        <ScrollView contentContainerStyle={[styles.scroll, inset]} showsVerticalScrollIndicator={false}>
-          {cancelled && (
-            <View style={styles.cancelledBanner}>
-              <Ban size={18} color={colors.terre} />
-              <Text style={[text.small, { color: colors.encre, flex: 1 }]}>{tr('Facture annulée : elle ne peut plus être envoyée, imprimée ou payée. Les frais de génération ne sont pas remboursés.')}</Text>
-            </View>
-          )}
-          <View style={[styles.card, shadow.card, TEMPLATE_ACCENT[invoice.template]]}>
-            <View style={styles.cardHead}>
-              <View>
-                <Text style={[text.h3, { color: colors.encre }]}>{invoice.clientName}</Text>
-                {!!invoice.clientEmail && <Text style={[text.small, { color: colors.textMuted }]}>{invoice.clientEmail}</Text>}
-                {!!invoice.clientContact && <Text style={[text.small, { color: colors.textMuted }]}>{invoice.clientContact}</Text>}
-              </View>
-              <View style={[styles.statusPill, { backgroundColor: st.color + '1A' }]}>
-                <Text style={[text.label, { color: st.color }]}>{st.label.toUpperCase()}</Text>
-              </View>
-            </View>
-
-            {!!invoice.dueDate && (
-              <View style={styles.dueRow}>
-                <CalendarClock size={15} color={invoice.status === 'overdue' ? colors.terre : colors.textMuted} />
-                <Text style={[text.small, { color: invoice.status === 'overdue' ? colors.terreDark : colors.textMuted }]}>
-                  {tr('Échéance : {date}', { date: new Date(invoice.dueDate).toLocaleDateString(locale(), { day: 'numeric', month: 'long', year: 'numeric' }) })}
-                </Text>
-              </View>
-            )}
-
-            <Text style={[text.label, { color: colors.textMuted, marginTop: spacing.lg }]}>{tr('ARTICLES')}</Text>
-            <View style={{ gap: spacing.sm, marginTop: spacing.sm }}>
-              {invoice.items.map(it => (
-                <View key={it.id} style={styles.itemRow}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={[text.body, { color: colors.encre }]}>{it.description}</Text>
-                    <Text style={[text.label, { color: colors.textMuted }]}>
-                      {it.quantity} {tr('×')} {it.unitPrice.toLocaleString(locale())} {tr('F')}{it.discountPct ? ` · -${it.discountPct}%` : ''}
-                    </Text>
-                  </View>
-                  <Text style={[text.bodyMd, { color: colors.encre }]}>{computeLineTotal(it).toLocaleString(locale())} {tr('F')}</Text>
+        <ScrollView contentContainerStyle={[s.scroll, inset]}>
+          {/* Same tree at every width: only the direction changes */}
+          <View style={[{ gap: spacing.lg }, beside && { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.xl }]}>
+            <View style={beside && { flex: 1, minWidth: 0 }}>
+              <Card style={{ gap: spacing.lg, ...(beside ? { padding: spacing.xl } : null) }}>
+                <View>
+                  <Text style={[text.h3, { color: colors.encre }]}>{invoice.clientName}</Text>
+                  {!!invoice.clientContact && <Text style={type.meta}>{invoice.clientContact}</Text>}
+                  {!!invoice.clientEmail && <Text style={type.meta}>{invoice.clientEmail}</Text>}
                 </View>
-              ))}
+                <View style={{ gap: spacing.xs }}>
+                  <Text style={type.meta}>{tr('Créée le {date}', { date: longDate(invoice.createdAt) })}</Text>
+                  {!!due && !paid && !cancelled && (
+                    <View style={styles.due}>
+                      <CalendarClock size={16} color={late ? colors.terreDark : colors.textMuted} />
+                      <Text style={[type.meta, late && { color: colors.terreDark, fontFamily: type.field.fontFamily }]}>{late ? tr('Devait être payée le {date}', { date: due }) : tr('À payer au plus tard le {date}', { date: due })}</Text>
+                    </View>
+                  )}
+                </View>
+
+                <View style={styles.items}>
+                  {invoice.items.map(it => (
+                    <View key={it.id} style={styles.item}>
+                      <View style={{ flex: 1 }}>
+                        <Text style={[text.body, { color: colors.encre }]}>{it.description}</Text>
+                        <Text style={type.meta}>{it.quantity} × {money(it.unitPrice)}{it.discountPct ? ` · −${it.discountPct} %` : ''}</Text>
+                      </View>
+                      <Text style={type.amount}>{money(computeLineTotal(it))}</Text>
+                    </View>
+                  ))}
+                </View>
+
+                <View style={{ gap: spacing.xs }}>
+                  {invoice.subtotal !== invoice.total && <Row label={tr('Sous-total')} value={money(invoice.subtotal)} />}
+                  {!!invoice.discountPct && <Row label={tr('Réduction ({pct}%)', { pct: invoice.discountPct })} value={`−${money(Math.round(invoice.subtotal * invoice.discountPct / 100))}`} />}
+                  {!!invoice.discountFlat && <Row label={tr('Réduction')} value={`−${money(invoice.discountFlat)}`} />}
+                  <View style={styles.row}>
+                    <Text style={type.section}>{tr('Total')}</Text>
+                    <Text style={[type.figure, { fontSize: 28, lineHeight: 34 }]}>{money(invoice.total)}</Text>
+                  </View>
+                </View>
+              </Card>
             </View>
 
-            <View style={styles.divider} />
-
-            <View style={styles.totalRow}>
-              <Text style={[text.small, { color: colors.textMuted }]}>{tr('Sous-total')}</Text>
-              <Text style={[text.body, { color: colors.encre }]}>{invoice.subtotal.toLocaleString(locale())} {tr('F')}</Text>
-            </View>
-            {!!invoice.discountPct && (
-              <View style={styles.totalRow}>
-                <Text style={[text.small, { color: colors.textMuted }]}>{tr('Réduction (')}{invoice.discountPct}%)</Text>
-                <Text style={[text.small, { color: colors.terreDark }]}>-{Math.round(invoice.subtotal * invoice.discountPct / 100).toLocaleString(locale())} {tr('F')}</Text>
-              </View>
-            )}
-            {!!invoice.discountFlat && (
-              <View style={styles.totalRow}>
-                <Text style={[text.small, { color: colors.textMuted }]}>{tr('Réduction')}</Text>
-                <Text style={[text.small, { color: colors.terreDark }]}>-{invoice.discountFlat.toLocaleString(locale())} {tr('F')}</Text>
-              </View>
-            )}
-            <View style={styles.totalRow}>
-              <Text style={[text.h3, { color: colors.encre }]}>{tr('Total')}</Text>
-              <Text style={[text.h2, { color: colors.vertDark }]}>{invoice.total.toLocaleString(locale())} {tr('F')}</Text>
+            <View style={[{ gap: spacing.lg }, beside && { width: 360 }]}>
+              {cancelled && (
+                <View style={[styles.notice, { backgroundColor: '#F8E2DA' }]}>
+                  <Ban size={19} color={colors.terreDark} />
+                  <Text style={[text.small, { color: colors.encre, flex: 1 }]}>{tr('Facture annulée : elle ne peut plus être envoyée, imprimée ou payée. Les frais de génération ne sont pas remboursés.')}</Text>
+                </View>
+              )}
+              {paid && (
+                <View style={[styles.notice, { backgroundColor: colors.surface }]}>
+                  <CheckCircle size={19} color={colors.vertDark} />
+                  <Text style={[text.small, { color: colors.encre, flex: 1 }]}>{invoice.paidAt ? tr('Payée le {date}.', { date: longDate(invoice.paidAt) }) : tr('Cette facture est payée.')}</Text>
+                </View>
+              )}
+              {!cancelled && (
+                <Card style={{ gap: spacing.md }}>
+                  <Text role="heading" style={type.section}>{late ? tr('Relancer le client') : paid ? tr('Envoyer ou imprimer') : tr('Envoyer au client')}</Text>
+                  <DocumentActions
+                    doc={invoiceToDocument(invoice, biz)} onSent={markSent}
+                    reminder={late ? tr('Bonjour {name}, petit rappel : la facture {number} de {total} devait être payée le {date}.', { name: invoice.clientName, number: invoice.number, total: money(invoice.total), date: due }) : undefined}
+                  />
+                  {invoice.status === 'draft' && <MiniButton icon={Check} label={tr('Déjà remise au client')} onPress={markSent} />}
+                </Card>
+              )}
+              {!paid && !cancelled && (
+                <Card style={{ gap: spacing.md }}>
+                  <Text role="heading" style={type.section}>{tr('Encaisser')}</Text>
+                  <Button label={tr('Demander par mobile money')} icon={<Smartphone size={18} color={colors.white} />} onPress={requestClientPayment} loading={requestingPayment} />
+                  <Button label={tr('Reçu en espèces')} variant="ghost" icon={<Check size={18} color={colors.encre} />} onPress={markPaidManually} />
+                </Card>
+              )}
+              {!paid && !cancelled && cancelButton}
             </View>
           </View>
-
-          {!cancelled && <DocumentActions doc={invoiceToDocument(invoice, biz)} onEmailed={markSentIfDraft} />}
-
-          {invoice.status !== 'paid' && !cancelled && (
-            <View style={{ gap: spacing.md }}>
-              <Button
-                label={tr('Demander le paiement (mobile money)')}
-                icon={<Smartphone size={18} color={colors.white} />}
-                onPress={requestClientPayment}
-                loading={requestingPayment}
-              />
-              <Button label={tr('Marquer comme payée (espèces)')} variant="ghost" icon={<Check size={18} color={colors.encre} />} onPress={markPaidManually} />
-              {cancelButton}
-            </View>
-          )}
         </ScrollView>
       )}
       <MobileMoneySheet
@@ -295,28 +252,17 @@ export default function InvoiceDetail() {
   );
 }
 
-const TEMPLATE_ACCENT: Record<SevigoInvoice['template'], any> = {
-  classic: { borderTopWidth: 4, borderTopColor: colors.encre },
-  modern: { borderTopWidth: 4, borderTopColor: colors.vert },
-  minimal: { borderTopWidth: 1, borderTopColor: colors.border },
-};
+const Row = ({ label, value }: { label: string; value: string }) => (
+  <View style={styles.row}><Text style={type.meta}>{label}</Text><Text style={[type.meta, { color: colors.encre }]}>{value}</Text></View>
+);
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.creme },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
-  back: { width: 44, height: 44, borderRadius: radii.md, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' },
-  scroll: { padding: spacing.xl, gap: spacing.md, paddingBottom: spacing.xxxl },
-  card: { backgroundColor: colors.white, borderRadius: radii.xl, padding: spacing.xl, borderWidth: 1, borderColor: 'rgba(6,41,31,0.05)', marginBottom: spacing.sm },
-  cardHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
-  dueRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginTop: spacing.md },
-  cancelledBanner: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm, backgroundColor: '#F8E2DA', borderRadius: radii.lg, padding: spacing.md },
-  statusPill: { paddingHorizontal: spacing.md, paddingVertical: 4, borderRadius: radii.pill },
-  itemRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: spacing.md },
-  divider: { height: 1, backgroundColor: colors.border, marginVertical: spacing.lg },
-  totalRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: spacing.xs },
-  lockedWrap: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.xxl, gap: spacing.sm },
-  lockIcon: { width: 64, height: 64, borderRadius: 32, backgroundColor: '#F8E2DA', alignItems: 'center', justifyContent: 'center', marginBottom: spacing.sm },
-  rowActions: { flexDirection: 'row', gap: spacing.md, marginBottom: spacing.sm },
-  outlineBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, height: 44, borderRadius: radii.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.white },
-  outlineBtnFull: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, height: 44, borderRadius: radii.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.white, marginBottom: spacing.sm },
+  due: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  items: { borderTopWidth: 1, borderBottomWidth: 1, borderColor: colors.border, paddingVertical: spacing.lg, gap: spacing.md },
+  item: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: spacing.md },
+  row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.md },
+  notice: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, borderRadius: radii.lg, padding: spacing.lg },
+  lockedWrap: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.xl, gap: spacing.md, width: '100%', maxWidth: 520, alignSelf: 'center' },
+  lockedActions: { alignSelf: 'stretch', gap: spacing.md, marginTop: spacing.lg },
+  lockIcon: { width: 64, height: 64, borderRadius: 32, backgroundColor: '#F8E2DA', alignItems: 'center', justifyContent: 'center' },
 });

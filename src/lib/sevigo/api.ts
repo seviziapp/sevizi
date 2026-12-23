@@ -61,6 +61,7 @@ function mapInvoiceRow(row: any, items: any[]): SevigoInvoice {
     template: row.template,
     createdAt: row.created_at,
     dueDate: row.due_date,
+    paidAt: row.paid_at,
     paymentUrl: row.payment_url,
     notes: row.notes ?? undefined,
   };
@@ -324,13 +325,15 @@ export async function fetchSevigoWalletBalance(): Promise<{ balance: number; pro
   if (!hasSupabase) return { balance: 0, providerId: null };
   const user = await currentUser();
   if (!user) return { balance: 0, providerId: null };
-  const { data: providerRows } = await supabase.from('providers').select('id').eq('user_id', user.id).limit(1);
+  // Errors are thrown, not shown as an empty wallet.
+  const { data: providerRows, error: providerError } = await supabase.from('providers').select('id').eq('user_id', user.id).limit(1);
+  if (providerError) throw new Error(providerError.message);
   const providerId = providerRows?.[0]?.id ?? null;
   const { data, error } = await supabase.rpc(
     providerId ? 'provider_wallet_balance' : 'sevigo_wallet_balance',
     providerId ? { p_provider_id: providerId } : { p_user_id: user.id },
   );
-  if (error) return { balance: 0, providerId };
+  if (error) throw new Error(error.message);
   return { balance: data ?? 0, providerId };
 }
 

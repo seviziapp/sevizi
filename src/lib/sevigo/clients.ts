@@ -37,7 +37,7 @@ function mapClient(r: any): SevigoClient {
 export async function fetchClients(): Promise<SevigoClient[]> {
   if (!hasSupabase) return [];
   const { data, error } = await supabase.from('sevigo_clients').select('*').order('name', { ascending: true });
-  if (error) { reportError(error); return []; }
+  if (error) throw new Error(error.message);
   return (data ?? []).map(mapClient);
 }
 

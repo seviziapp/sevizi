@@ -1,19 +1,24 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { View, ActivityIndicator } from 'react-native';
-import { Tabs, Redirect } from 'expo-router';
-import { LayoutDashboard, FileText, CreditCard, User, Users, Plus, Store, Package, Receipt, BarChart3, Wallet, ArrowLeftRight } from 'lucide-react-native';
+import { Tabs, Redirect, usePathname } from 'expo-router';
+import { LayoutDashboard, FileText, CreditCard, User, Users, Plus, Menu, Store, Package, Receipt, BarChart3, Wallet, ArrowLeftRight } from 'lucide-react-native';
 import { colors } from '../../src/theme/tokens';
 import { supabase } from '../../src/lib/supabase';
-import { fetchSevigoSetupComplete } from '../../src/lib/sevigo/api';
+import { fetchSevigoSetupComplete, fetchSevigoUsage } from '../../src/lib/sevigo/api';
+import { planById } from '../../src/lib/sevigo/types';
+import { clearInvoiceDraft } from '../../src/lib/sevigo/draft';
+import { reportError } from '../../src/lib/reportError';
 import { AppShell, useTabBarOptions } from '../../src/components/AppShell';
+import { useLayout } from '../../src/theme/responsive';
 import { SevigoLogoFull, SevigoMark } from '../../src/components/SevigoLogo';
 import { isSevigoBrand } from '../../src/lib/brand';
 import { tr } from '../../src/i18n';
 
 // Reached from other screens rather than the tab bar. Tab screens stay mounted
-// when you leave them, which kept old invoice forms, "sale done" screens and
-// stale data around, so these start fresh each time they are opened.
-const HIDDEN = ['new-invoice', 'invoice/[id]', 'business-profile', 'wallet', 'pos', 'products', 'sales', 'clients', 'reports'];
+// when you leave them, which kept old forms and stale data around, so these
+// start fresh each time they are opened. The till stays: its cart must survive
+// a look at another screen.
+const HIDDEN = ['new-invoice', 'invoice/[id]', 'business-profile', 'wallet', 'plan', 'products', 'sales', 'reports'];
 
 function FreshOnFocus({ navigation, children }: { navigation: any; children: React.ReactElement }) {
   const [focused, setFocused] = useState<boolean>(navigation.isFocused());
@@ -27,20 +32,33 @@ function FreshOnFocus({ navigation, children }: { navigation: any; children: Rea
 
 export default function SevigoLayout() {
   const tabBar = useTabBarOptions();
+  const { isPhone } = useLayout();
 
   // Signed-out visitors never see these screens; signing out anywhere leaves them.
   // New accounts fill in their details first, whichever way they arrived.
   const [access, setAccess] = useState<'checking' | 'signed-out' | 'needs-setup' | 'ok'>('checking');
+  // The till takes a place in the tab bar only for plans that include it.
+  const [hasPos, setHasPos] = useState(false);
+  const checkPlan = () => fetchSevigoUsage().then(u => setHasPos(planById(u.planId).hasPos)).catch(reportError);
   useEffect(() => {
     supabase.auth.getSession().then(async ({ data }) => {
       if (!data.session) { setAccess('signed-out'); return; }
-      setAccess(await fetchSevigoSetupComplete() ? 'ok' : 'needs-setup');
+      const [complete] = await Promise.all([fetchSevigoSetupComplete(), checkPlan()]);
+      setAccess(complete ? 'ok' : 'needs-setup');
     });
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (!session) setAccess('signed-out');
+      if (!session) { clearInvoiceDraft(); setAccess('signed-out'); }
     });
     return () => subscription.unsubscribe();
   }, []);
+
+  // The plan may have just changed there.
+  const pathname = usePathname();
+  const previous = useRef(pathname);
+  useEffect(() => {
+    if (previous.current === '/sevigo/plan' && pathname !== '/sevigo/plan') checkPlan();
+    previous.current = pathname;
+  }, [pathname]);
 
   if (access === 'checking') {
     return (
@@ -62,7 +80,7 @@ export default function SevigoLayout() {
           items: [
             { label: tr('Accueil'), icon: LayoutDashboard, route: '/sevigo/dashboard' },
             { label: tr('Factures'), icon: FileText, route: '/sevigo/invoices', also: ['/sevigo/invoice'] },
-            { label: tr('Mes clients'), short: tr('Clients'), icon: Users, route: '/sevigo/clients' },
+            { label: tr('Clients'), icon: Users, route: '/sevigo/clients' },
           ],
         },
         {
@@ -102,12 +120,16 @@ export default function SevigoLayout() {
           options={{ tabBarLabel: tr('Factures'), tabBarIcon: ({ color }) => <FileText size={22} color={color} /> }}
         />
         <Tabs.Screen
-          name="plan"
-          options={{ tabBarLabel: tr('Formule'), tabBarIcon: ({ color }) => <CreditCard size={22} color={color} /> }}
+          name="pos"
+          options={{ href: hasPos ? undefined : null, tabBarLabel: tr('Caisse'), tabBarIcon: ({ color }) => <Store size={22} color={color} /> }}
+        />
+        <Tabs.Screen
+          name="clients"
+          options={{ tabBarLabel: tr('Clients'), tabBarIcon: ({ color }) => <Users size={22} color={color} /> }}
         />
         <Tabs.Screen
           name="profile"
-          options={{ tabBarLabel: tr('Profil'), tabBarIcon: ({ color }) => <User size={22} color={color} /> }}
+          options={{ tabBarLabel: isPhone ? tr('Menu') : tr('Profil'), tabBarIcon: ({ color }) => <Menu size={22} color={color} /> }}
         />
         {/* Hidden screens — navigable but not in tab bar */}
         {HIDDEN.map(name => <Tabs.Screen key={name} name={name} options={{ href: null }} />)}

@@ -2,13 +2,14 @@
 // required before the app opens (app/sevigo/_layout.tsx sends incomplete accounts
 // here); they go on every invoice. Lives outside app/sevigo so it has no tab bar.
 import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, Pressable, TextInput, ActivityIndicator, Image, KeyboardAvoidingView } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, Pressable, ActivityIndicator, Image, KeyboardAvoidingView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Camera, LogOut } from 'lucide-react-native';
-import { colors, text, radii, spacing, shadow } from '../src/theme/tokens';
+import { colors, text, radii, spacing } from '../src/theme/tokens';
 import { useLayout } from '../src/theme/responsive';
 import { Button } from '../src/components/Button';
+import { Card, Field, TextField, s, type } from '../src/components/sevigo/kit';
 import { LanguageSwitch } from '../src/components/LanguageSwitch';
 import { SevigoLogoFull } from '../src/components/SevigoLogo';
 import { supabase } from '../src/lib/supabase';
@@ -98,12 +99,13 @@ export default function SevigoSetup() {
     router.replace('/');
   }
 
-  const inputStyle = (key: FieldKey) => [styles.input, badField === key && { borderColor: colors.terre }];
+  const errorOf = (key: FieldKey) => (badField === key ? error : undefined);
+  const typing = (set: (v: string) => void) => (v: string) => { set(v); setBadField(null); setError(''); };
 
   return (
-    <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
+    <SafeAreaView style={s.safe} edges={['top', 'bottom']}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
-        <ScrollView contentContainerStyle={[styles.scroll, inset]} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+        <ScrollView contentContainerStyle={[s.scroll, inset]} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
           <View style={styles.top}>
             <SevigoLogoFull height={30} />
             <View><LanguageSwitch compact /></View>
@@ -117,30 +119,25 @@ export default function SevigoSetup() {
 
           {loading ? <ActivityIndicator color={colors.vert} style={{ marginTop: spacing.xl }} /> : (
             <>
-              <Field label={tr('Votre nom *')}>
-                <TextInput style={inputStyle('name')} placeholder={tr('Prénom et nom')} placeholderTextColor={colors.textMuted} value={fullName} onChangeText={setFullName} autoComplete="name" />
-              </Field>
-              <Field label={tr("Nom de l'entreprise *")}>
-                <TextInput style={inputStyle('business')} placeholder={tr('Ex : Kossi Plomberie')} placeholderTextColor={colors.textMuted} value={businessName} onChangeText={setBusinessName} />
-              </Field>
-              <Field label={tr('Téléphone *')}>
-                <TextInput style={inputStyle('phone')} placeholder="+228 90 00 00 00" placeholderTextColor={colors.textMuted} value={phone} onChangeText={setPhone} keyboardType="phone-pad" />
-              </Field>
-              <Field label={tr('Email de contact')}>
-                <TextInput style={inputStyle('email')} placeholder="contact@entreprise.tg" placeholderTextColor={colors.textMuted} value={contactEmail} onChangeText={setContactEmail} keyboardType="email-address" autoCapitalize="none" />
-              </Field>
-              <Field label={tr('Adresse')}>
-                <TextInput style={styles.input} placeholder={tr('Quartier, ville')} placeholderTextColor={colors.textMuted} value={address} onChangeText={setAddress} />
-              </Field>
-              <Field label={tr('Logo (facultatif)')}>
-                <Pressable accessibilityRole="button" accessibilityLabel={tr('Ajouter une photo')} style={styles.logoPicker} onPress={pickLogo} disabled={uploading}>
-                  {uploading ? <ActivityIndicator color={colors.vert} />
-                    : logoUrl ? <Image source={{ uri: logoUrl }} style={styles.logoImg} resizeMode="contain" />
-                    : <Camera size={22} color={colors.textMuted} />}
-                </Pressable>
-              </Field>
+              <Card style={{ gap: spacing.lg }}>
+                <TextField label={tr('Votre nom')} placeholder={tr('Prénom et nom')} value={fullName} error={errorOf('name')} onChangeText={typing(setFullName)} autoComplete="name" />
+                <TextField label={tr("Nom de l'entreprise")} placeholder={tr('Ex : Kossi Plomberie')} value={businessName} error={errorOf('business')} onChangeText={typing(setBusinessName)} />
+                <TextField label={tr('Téléphone')} placeholder="+228 90 00 00 00" value={phone} error={errorOf('phone')} onChangeText={typing(setPhone)} keyboardType="phone-pad" />
+              </Card>
+              <Card style={{ gap: spacing.lg }}>
+                <Text style={type.meta}>{tr('Facultatif, vous pourrez l’ajouter plus tard')}</Text>
+                <TextField label={tr('E-mail')} placeholder="contact@entreprise.tg" value={contactEmail} error={errorOf('email')} onChangeText={typing(setContactEmail)} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} />
+                <TextField label={tr('Adresse')} placeholder={tr('Quartier, ville')} value={address} onChangeText={setAddress} />
+                <Field label={tr('Logo')}>
+                  <Pressable accessibilityRole="button" accessibilityLabel={logoUrl ? tr('Changer le logo') : tr('Ajouter un logo')} style={styles.logoPicker} onPress={pickLogo} disabled={uploading}>
+                    {uploading ? <ActivityIndicator color={colors.vert} />
+                      : logoUrl ? <Image source={{ uri: logoUrl }} style={styles.logoImg} resizeMode="contain" />
+                      : <><Camera size={20} color={colors.vertDark} /><Text style={type.meta}>{tr('Ajouter')}</Text></>}
+                  </Pressable>
+                </Field>
+              </Card>
 
-              {!!error && <Text style={styles.error}>{error}</Text>}
+              {!!error && <Text accessibilityLiveRegion="polite" style={s.fieldError}>{error}</Text>}
               <Button label={tr('Continuer')} onPress={submit} loading={saving} />
             </>
           )}
@@ -155,22 +152,9 @@ export default function SevigoSetup() {
   );
 }
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <View style={{ gap: spacing.sm }}>
-      <Text style={[text.label, { color: colors.textMuted }]}>{label.toUpperCase()}</Text>
-      {children}
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.creme },
-  scroll: { padding: spacing.xl, gap: spacing.lg, paddingBottom: spacing.xxxl },
-  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  input: { backgroundColor: colors.white, borderWidth: 1, borderColor: colors.border, borderRadius: radii.lg, paddingHorizontal: spacing.lg, height: 48, ...text.body, color: colors.encre, ...shadow.sm },
-  logoPicker: { width: 88, height: 88, borderRadius: radii.xl, backgroundColor: colors.white, borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.border, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: spacing.md },
+  logoPicker: { width: 88, height: 88, borderRadius: radii.lg, backgroundColor: colors.white, borderWidth: 1.5, borderStyle: 'dashed', borderColor: '#CFC9BA', alignItems: 'center', justifyContent: 'center', gap: 4, overflow: 'hidden' },
   logoImg: { width: '100%', height: '100%' },
-  error: { color: colors.terreDark, fontSize: 14, textAlign: 'center' },
-  logout: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: spacing.sm },
+  logout: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 44 },
 });
