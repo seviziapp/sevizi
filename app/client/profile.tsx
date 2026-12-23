@@ -8,6 +8,7 @@ import {
   Heart, Briefcase, Star, Settings, ClipboardList, CalendarDays, Gift,
 } from 'lucide-react-native';
 import { colors, text, radii, spacing, shadow } from '../../src/theme/tokens';
+import { useLayout } from '../../src/theme/responsive';
 import { supabase } from '../../src/lib/supabase';
 import { fetchMyProfile, fetchMyProviderProfile } from '../../src/lib/api';
 import { SevigoMark } from '../../src/components/SevigoLogo';
@@ -15,6 +16,7 @@ import { reportError } from '../../src/lib/reportError';
 
 import { tr } from '../../src/i18n';
 export default function Profile() {
+  const { inset } = useLayout('form');
   const router = useRouter();
   const [profile, setProfile] = useState<{ fullName: string; firstName: string; phone: string; role: string; verified: boolean; isAdmin: boolean } | null>(null);
   // Whether this account also has a provider listing — decides if "Devenir
@@ -70,7 +72,7 @@ export default function Profile() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={[styles.scroll, inset]} showsVerticalScrollIndicator={false}>
         <View style={styles.head}>
           <View style={styles.avatar}>
             <Text style={[text.h2, { color: colors.creme }]}>{initial}</Text>
@@ -79,12 +81,12 @@ export default function Profile() {
           {!!displayPhone && <Text style={[text.small, { color: colors.textMuted }]}>{displayPhone}</Text>}
           <View style={styles.badgeRow}>
             <View style={styles.roleBadge}>
-              <Text style={[text.label, { color: colors.vert }]}>{(profile?.role ?? 'client').toUpperCase()}</Text>
+              <Text style={[text.label, { color: colors.vertDark }]}>{(profile?.role ?? 'client').toUpperCase()}</Text>
             </View>
             {profile?.verified && (
               <View style={styles.verifiedBadge}>
                 <ShieldCheck size={12} color={colors.vert} />
-                <Text style={[text.label, { color: colors.vert }]}>{tr('VÉRIFIÉ')}</Text>
+                <Text style={[text.label, { color: colors.vertDark }]}>{tr('VÉRIFIÉ')}</Text>
               </View>
             )}
           </View>
@@ -95,7 +97,7 @@ export default function Profile() {
             <Text style={[text.label, { color: colors.textMuted, marginBottom: spacing.sm }]}>{section.title.toUpperCase()}</Text>
             <View style={styles.list}>
               {section.items.map((it, i) => (
-                <Pressable
+                <Pressable accessibilityRole="button"
                   key={i}
                   style={[styles.item, i < section.items.length - 1 && styles.itemBorder]}
                   onPress={it.onPress}
@@ -111,15 +113,15 @@ export default function Profile() {
         ))}
 
         {profile?.isAdmin && (
-          <Pressable style={styles.adminBtn} onPress={() => router.push('/admin/dashboard')}>
+          <Pressable accessibilityRole="button" style={styles.adminBtn} onPress={() => router.push('/admin/dashboard')}>
             <Text style={[text.bodyMd, { color: colors.encre }]}>{tr('Espace admin')}</Text>
           </Pressable>
         )}
 
         <View style={{ alignItems: 'center', marginBottom: spacing.md }}><LanguageSwitch /></View>
-        <Pressable style={styles.logout} onPress={logout}>
+        <Pressable accessibilityRole="button" style={styles.logout} onPress={logout}>
           <LogOut size={20} color={colors.terre} />
-          <Text style={[text.bodyMd, { color: colors.terre }]}>{tr('Se déconnecter')}</Text>
+          <Text style={[text.bodyMd, { color: colors.terreDark }]}>{tr('Se déconnecter')}</Text>
         </Pressable>
       </ScrollView>
     </SafeAreaView>

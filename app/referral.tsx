@@ -8,6 +8,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { ArrowLeft, Gift, Copy, Share2, Users, Wallet, Check } from 'lucide-react-native';
 import { colors, text, radii, spacing, shadow } from '../src/theme/tokens';
+import { useLayout } from '../src/theme/responsive';
 import { Button } from '../src/components/Button';
 import {
   fetchReferralOverview, chooseReferralCode, fetchReferralCreditHistory,
@@ -24,6 +25,7 @@ const KIND_LABEL: Record<string, string> = {
 };
 
 export default function ReferralScreen() {
+  const { inset } = useLayout('form');
   const router = useRouter();
   const [overview, setOverview] = useState<ReferralOverview | null>(null);
   const [history, setHistory] = useState<ReferralCreditEntry[]>([]);
@@ -76,18 +78,18 @@ export default function ReferralScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      <View style={styles.header}>
-        <Pressable style={[styles.iconBtn, shadow.sm]} onPress={() => router.back()}>
+      <View style={[styles.header, inset]}>
+        <Pressable accessibilityRole="button" accessibilityLabel={tr('Retour')} style={[styles.iconBtn, shadow.sm]} onPress={() => router.back()}>
           <ArrowLeft size={22} color={colors.encre} />
         </Pressable>
         <Text style={[text.h2, { color: colors.encre }]}>{tr('Parrainage')}</Text>
-        <View style={{ width: 40 }} />
+        <View style={{ width: 44 }} />
       </View>
 
       {loading ? (
         <ActivityIndicator color={colors.vert} style={{ marginTop: 60 }} />
       ) : (
-        <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+        <ScrollView contentContainerStyle={[styles.scroll, inset]} showsVerticalScrollIndicator={false}>
           <View style={[styles.card, shadow.card]}>
             <View style={styles.iconWrap}>
               <Gift size={24} color={colors.vert} />
@@ -101,13 +103,13 @@ export default function ReferralScreen() {
           {overview?.code ? (
             <View style={[styles.card, shadow.card]}>
               <Text style={[text.label, { color: colors.textMuted }]}>{tr('VOTRE CODE')}</Text>
-              <Text style={[text.h1, { color: colors.vert, letterSpacing: 2, marginTop: spacing.xs }]}>{overview.code}</Text>
+              <Text style={[text.h1, { color: colors.vertDark, letterSpacing: 2, marginTop: spacing.xs }]}>{overview.code}</Text>
               <View style={styles.shareRow}>
-                <Pressable style={styles.shareBtn} onPress={copyCode}>
+                <Pressable accessibilityRole="button" style={styles.shareBtn} onPress={copyCode}>
                   {copied ? <Check size={16} color={colors.vert} /> : <Copy size={16} color={colors.encre} />}
                   <Text style={[text.small, { color: colors.encre }]}>{copied ? tr('Copié') : tr('Copier')}</Text>
                 </Pressable>
-                <Pressable style={[styles.shareBtn, styles.shareBtnPrimary]} onPress={shareCode}>
+                <Pressable accessibilityRole="button" style={[styles.shareBtn, styles.shareBtnPrimary]} onPress={shareCode}>
                   <Share2 size={16} color={colors.white} />
                   <Text style={[text.small, { color: colors.white }]}>{tr('Partager')}</Text>
                 </Pressable>
@@ -125,7 +127,7 @@ export default function ReferralScreen() {
                 autoCapitalize="characters"
                 maxLength={20}
               />
-              <Text style={[text.label, { color: colors.textMuted, marginTop: spacing.xs }]}>
+              <Text style={[text.caption, { color: colors.textMuted, marginTop: spacing.xs }]}>
                 {tr('3 à 20 caractères : lettres, chiffres et tirets.')}</Text>
               {!!error && <Text style={styles.error}>{error}</Text>}
               <View style={{ height: spacing.md }} />
@@ -152,7 +154,7 @@ export default function ReferralScreen() {
               {history.map(h => (
                 <View key={h.id} style={styles.historyRow}>
                   <Text style={[text.small, { color: colors.encre, flex: 1 }]}>{KIND_LABEL[h.kind] ? tr(KIND_LABEL[h.kind]) : (h.note ?? h.kind)}</Text>
-                  <Text style={[text.small, { color: h.amount >= 0 ? colors.vert : colors.terre }]}>
+                  <Text style={[text.small, { color: h.amount >= 0 ? colors.vertDark : colors.terreDark }]}>
                     {h.amount >= 0 ? '+' : ''}{h.amount.toLocaleString(locale())} {tr('F')}</Text>
                 </View>
               ))}
@@ -167,7 +169,7 @@ export default function ReferralScreen() {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.creme },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
-  iconBtn: { width: 40, height: 40, borderRadius: radii.md, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' },
+  iconBtn: { width: 44, height: 44, borderRadius: radii.md, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' },
   scroll: { padding: spacing.xl, paddingTop: 0, gap: spacing.md, paddingBottom: spacing.xxxl },
   card: { backgroundColor: colors.white, borderRadius: radii.lg, padding: spacing.lg, borderWidth: 1, borderColor: colors.border, alignItems: 'center' },
   iconWrap: {
@@ -179,13 +181,13 @@ const styles = StyleSheet.create({
     flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6,
     height: 44, borderRadius: radii.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.white,
   },
-  shareBtnPrimary: { backgroundColor: colors.vert, borderColor: colors.vert },
+  shareBtnPrimary: { backgroundColor: colors.vertDark, borderColor: colors.vert },
   input: {
     height: 48, borderRadius: radii.md, borderWidth: 1.5, borderColor: colors.border,
     backgroundColor: colors.white, paddingHorizontal: spacing.md, fontSize: 15, color: colors.encre,
     alignSelf: 'stretch', textAlign: 'center', letterSpacing: 1,
   },
-  error: { color: colors.terre, fontSize: 14, marginTop: spacing.sm },
+  error: { color: colors.terreDark, fontSize: 14, marginTop: spacing.sm },
   statsRow: { flexDirection: 'row', gap: spacing.md },
   statCard: { flex: 1, backgroundColor: colors.white, borderRadius: radii.lg, padding: spacing.lg, borderWidth: 1, borderColor: colors.border, alignItems: 'center' },
   historyRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: spacing.sm, borderTopWidth: 1, borderTopColor: 'rgba(6,41,31,0.05)', alignSelf: 'stretch' },

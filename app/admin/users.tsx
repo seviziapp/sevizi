@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams, useFocusEffect } from 'expo-router';
 import { Search, Users, ShieldCheck, User, Trash2, ChevronRight } from 'lucide-react-native';
 import { colors, text, radii, spacing, shadow } from '../../src/theme/tokens';
+import { useLayout, Grid } from '../../src/theme/responsive';
 import { supabase } from '../../src/lib/supabase';
 import { adminDeleteUser, fetchAdminSevigoUsers, AdminSevigoUser } from '../../src/lib/api';
 import { planById } from '../../src/lib/sevigo/types';
@@ -20,6 +21,7 @@ type UserRow = {
 };
 
 export default function AdminUsers() {
+  const { inset, margins } = useLayout('list');
   const router = useRouter();
   const [users, setUsers] = useState<UserRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -85,7 +87,7 @@ export default function AdminUsers() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      <View style={styles.header}>
+      <View style={[styles.header, inset]}>
         <Users size={24} color={colors.encre} />
         <Text style={[text.h2, { color: colors.encre }]}>Utilisateurs</Text>
         <View style={styles.totalBadge}>
@@ -93,7 +95,7 @@ export default function AdminUsers() {
         </View>
       </View>
 
-      <View style={styles.searchBox}>
+      <View style={[styles.searchBox, margins]}>
         <Search size={18} color={colors.textMuted} />
         <TextInput
           style={styles.searchInput}
@@ -104,9 +106,9 @@ export default function AdminUsers() {
         />
       </View>
 
-      <View style={styles.filterRow}>
+      <View style={[styles.filterRow, inset]}>
         {(['all', 'client', 'prestataire', 'go'] as const).map(f => (
-          <Pressable key={f} style={[styles.filterChip, filter === f && styles.filterActive]} onPress={() => setFilter(f)}>
+          <Pressable accessibilityRole="button" key={f} style={[styles.filterChip, filter === f && styles.filterActive]} onPress={() => setFilter(f)}>
             <Text style={[text.small, { color: filter === f ? colors.white : colors.encre }]}>
               {f === 'all' ? 'Tous' : f === 'client' ? 'Clients' : f === 'prestataire' ? 'Prestataires' : 'Sèvi Go'}
             </Text>
@@ -115,7 +117,7 @@ export default function AdminUsers() {
       </View>
 
       {!!goError && filter === 'go' && (
-        <Text style={[text.small, { color: colors.terre, paddingHorizontal: spacing.xl, paddingBottom: spacing.md }]}>
+        <Text style={[text.small, { color: colors.terreDark, paddingHorizontal: spacing.xl, paddingBottom: spacing.md }]}>
           Utilisateurs Sèvi Go indisponibles : {goError}
         </Text>
       )}
@@ -123,11 +125,11 @@ export default function AdminUsers() {
       {loading ? (
         <ActivityIndicator color={colors.vert} style={{ marginTop: 40 }} />
       ) : (
-        <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+        <ScrollView contentContainerStyle={[styles.scroll, inset]} showsVerticalScrollIndicator={false}>
           {filtered.length === 0 && (
             <Text style={[text.small, { color: colors.textMuted, textAlign: 'center', marginTop: 40 }]}>Aucun utilisateur trouvé.</Text>
           )}
-          {filtered.map(u => {
+          <Grid gap={spacing.sm}>{filtered.map(u => {
             const g = goById.get(u.id);
             return (
             <Pressable
@@ -155,12 +157,12 @@ export default function AdminUsers() {
                   Inscrit le {new Date(u.created_at).toLocaleDateString('fr-FR')}
                 </Text>
                 <View style={styles.roleBadge}>
-                  <Text style={[text.label, { color: g || u.role === 'prestataire' ? colors.vert : colors.textMuted }]}>
+                  <Text style={[text.label, { color: g || u.role === 'prestataire' ? colors.vertDark : colors.textMuted }]}>
                     {g ? 'SÈVI GO' : u.role === 'client' ? 'CLIENT' : 'PREST.'}
                   </Text>
                 </View>
               </View>
-              <Pressable
+              <Pressable accessibilityRole="button" accessibilityLabel="Supprimer"
                 style={styles.deleteBtn}
                 disabled={deletingId === u.id}
                 onPress={(e) => { e.stopPropagation(); confirmDelete(u); }}
@@ -172,7 +174,7 @@ export default function AdminUsers() {
               <ChevronRight size={18} color={colors.textMuted} />
             </Pressable>
             );
-          })}
+          })}</Grid>
         </ScrollView>
       )}
     </SafeAreaView>
@@ -186,12 +188,12 @@ const styles = StyleSheet.create({
   searchBox: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginHorizontal: spacing.xl, marginBottom: spacing.md, backgroundColor: colors.white, borderWidth: 1, borderColor: colors.border, borderRadius: radii.md, paddingHorizontal: spacing.lg, height: 48 },
   searchInput: { flex: 1, ...text.body, color: colors.encre },
   filterRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, paddingHorizontal: spacing.xl, marginBottom: spacing.md },
-  filterChip: { paddingHorizontal: spacing.md, height: 34, borderRadius: radii.pill, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.white, justifyContent: 'center' },
+  filterChip: { paddingHorizontal: spacing.md, height: 40, borderRadius: radii.pill, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.white, justifyContent: 'center' },
   filterActive: { backgroundColor: colors.encre, borderColor: colors.encre },
   scroll: { padding: spacing.xl, paddingTop: 0, gap: spacing.sm, paddingBottom: spacing.xxxl },
   card: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: colors.white, borderRadius: radii.lg, padding: spacing.lg, borderWidth: 1, borderColor: colors.border },
   avatar: { width: 44, height: 44, borderRadius: radii.md, backgroundColor: colors.textMuted, alignItems: 'center', justifyContent: 'center' },
   avatarProvider: { backgroundColor: colors.vert },
   roleBadge: { alignSelf: 'flex-start', marginTop: 4, paddingHorizontal: spacing.sm, paddingVertical: 4, borderRadius: radii.sm, backgroundColor: colors.surface },
-  deleteBtn: { width: 36, height: 36, borderRadius: radii.sm, alignItems: 'center', justifyContent: 'center' },
+  deleteBtn: { width: 44, height: 44, borderRadius: radii.sm, alignItems: 'center', justifyContent: 'center' },
 });

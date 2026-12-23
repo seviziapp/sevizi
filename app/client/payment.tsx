@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { ArrowLeft, ShieldCheck } from 'lucide-react-native';
 import { colors, text, radii, spacing, shadow } from '../../src/theme/tokens';
+import { useLayout } from '../../src/theme/responsive';
 import { Button } from '../../src/components/Button';
 import { MobileMoneySheet } from '../../src/components/MobileMoneySheet';
 import { payJob } from '../../src/lib/payments';
@@ -12,6 +13,7 @@ import { formatCommissionPct } from '../../src/lib/pricing';
 import { tr, locale } from '../../src/i18n';
 
 export default function Payment() {
+  const { inset } = useLayout('form');
   const router = useRouter();
   const { amount, providerName, jobId } = useLocalSearchParams<{ amount?: string; providerName?: string; jobId?: string }>();
   const [startingCheckout, setStartingCheckout] = useState(false);
@@ -38,15 +40,15 @@ export default function Payment() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
-      <View style={styles.header}>
-        <Pressable style={[styles.back, shadow.sm]} onPress={() => router.back()}>
+      <View style={[styles.header, inset]}>
+        <Pressable accessibilityRole="button" accessibilityLabel={tr('Retour')} style={[styles.back, shadow.sm]} onPress={() => router.back()}>
           <ArrowLeft size={22} color={colors.encre} />
         </Pressable>
         <Text style={[text.h2, { color: colors.encre }]}>{tr('Paiement')}</Text>
-        <View style={{ width: 40 }} />
+        <View style={{ width: 44 }} />
       </View>
 
-      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={[styles.scroll, inset]} showsVerticalScrollIndicator={false}>
           {/* Summary */}
           <View style={[styles.summary, shadow.lg]}>
             <Text style={[text.label, { color: colors.textMuted }]}>{tr('MONTANT À RÉGLER')}</Text>
@@ -55,20 +57,20 @@ export default function Payment() {
             <Text style={[text.small, { color: colors.textMuted }]}>
               {providerName ?? tr('Prestataire')}
             </Text>
-            <Text style={[text.label, { color: colors.textMuted, marginTop: spacing.xs, textAlign: 'center' }]}>
+            <Text style={[text.caption, { color: colors.textMuted, marginTop: spacing.xs, textAlign: 'center' }]}>
               {tr("Ce prix inclut les frais de service Sèvizi (jusqu'à")} {formatCommissionPct()}{tr(', prélevés sur le prestataire).')}</Text>
           </View>
 
           <View style={styles.noteRow}>
             <ShieldCheck size={14} color={colors.textMuted} />
-            <Text style={[text.label, { color: colors.textMuted, flex: 1 }]}>
+            <Text style={[text.caption, { color: colors.textMuted, flex: 1 }]}>
               {tr('Paiement par mobile money (Flooz ou Mixx by Yas) via FedaPay.')}</Text>
           </View>
 
           {!!error && <Text style={styles.error}>{error}</Text>}
       </ScrollView>
 
-      <View style={styles.footer}>
+      <View style={[styles.footer, inset]}>
         <Button
           label={tr('Payer {v0} F', { v0: amountNum.toLocaleString(locale()) })}
           onPress={pay}
@@ -91,10 +93,10 @@ export default function Payment() {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.creme },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
-  back: { width: 40, height: 40, borderRadius: radii.md, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' },
+  back: { width: 44, height: 44, borderRadius: radii.md, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' },
   scroll: { padding: spacing.xl, gap: spacing.xl, paddingBottom: spacing.xxxl },
   summary: { backgroundColor: colors.white, borderRadius: radii.xxl, padding: spacing.xl, gap: spacing.sm, alignItems: 'center', borderWidth: 1, borderColor: 'rgba(6,41,31,0.05)' },
   noteRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, backgroundColor: colors.surface, borderRadius: radii.lg, padding: spacing.lg },
-  error: { color: colors.terre, fontSize: 14, textAlign: 'center' },
+  error: { color: colors.terreDark, fontSize: 14, textAlign: 'center' },
   footer: { padding: spacing.xl, borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: colors.creme },
 });

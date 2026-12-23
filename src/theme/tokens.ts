@@ -13,7 +13,9 @@ export const colors = {
   terre: '#CE5A37',       // Terre Cuite
 
   // Derived / functional
-  vertDark: '#0B8A57',
+  // Readable green: text, links and button fills. Vert Sèvizi itself is too
+  // light for small text (2.9:1 on crème); this shade reaches 5:1.
+  vertDark: '#0A7A4C',
   vertSoft: '#D4F0E2',
   encreSoft: '#0C3A2B',   // raised surface on dark
   white: '#FFFFFF',
@@ -32,6 +34,10 @@ export const colors = {
   success: '#0FA76A',
   warning: '#FCC419',
   danger: '#CE5A37',
+
+  // Same idea for text in the two accents (the accents stay for icons and fills)
+  terreDark: '#A83F20',
+  soleilDark: '#7D5B00',
 };
 
 export const typography = {
@@ -56,6 +62,8 @@ export const text = {
   body: { fontFamily: typography.regular, fontSize: 16, lineHeight: 24 },
   bodyMd: { fontFamily: typography.medium, fontSize: 16, lineHeight: 24 },
   small: { fontFamily: typography.regular, fontSize: 14, lineHeight: 20 },
+  // Hints and short notices: smaller than body, still made for reading sentences
+  caption: { fontFamily: typography.regular, fontSize: 13, lineHeight: 18 },
   // Labels use Space Mono, uppercase, tracked — per charte
   label: { fontFamily: typography.mono, fontSize: 12, lineHeight: 16, letterSpacing: 1.2 },
   data: { fontFamily: typography.monoBold, fontSize: 14, lineHeight: 18 },
@@ -114,3 +122,7 @@ export const gradients = {
   mint: ['#12B876', '#0B8A57'] as const,     // brand-colored CTA accents
   sunrise: ['#FCC419', '#F5A623'] as const,  // warm accent (badges, highlights)
 };
+
+// Text links are 20px tall: this grows the area that reacts to a finger to
+// about 44px without moving anything around it.
+export const tapArea = { paddingVertical: 12, marginVertical: -12, paddingHorizontal: 8, marginHorizontal: -8 };

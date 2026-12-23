@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { User, Phone, Mail, ArrowRight, Gift } from 'lucide-react-native';
 import { colors, text, radii, spacing } from '../../src/theme/tokens';
+import { useLayout } from '../../src/theme/responsive';
 import { Logo } from '../../src/components/Logo';
 import { Button } from '../../src/components/Button';
 import { supabase } from '../../src/lib/supabase';
@@ -13,6 +14,7 @@ import { saveClientDetails } from '../../src/lib/api';
 
 import { tr } from '../../src/i18n';
 export default function ClientDetails() {
+  const { inset } = useLayout('form');
   const router = useRouter();
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
@@ -55,7 +57,7 @@ export default function ClientDetails() {
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
-        <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerStyle={[styles.scroll, inset]} keyboardShouldPersistTaps="handled">
           <Logo size={48} />
           <Text style={[text.h1, { color: colors.encre, marginTop: spacing.lg }]}>{tr('Vos informations')}</Text>
           <Text style={[text.body, { color: colors.textMuted, marginTop: spacing.xs, marginBottom: spacing.xl }]}>
@@ -112,5 +114,5 @@ const styles = StyleSheet.create({
     backgroundColor: colors.white, paddingHorizontal: spacing.lg, marginBottom: spacing.md,
   },
   input: { flex: 1, color: colors.encre, fontSize: 16, fontFamily: 'HankenGrotesk_400Regular', outlineStyle: 'none' } as any,
-  error: { color: colors.terre, fontSize: 14, marginTop: spacing.xs },
+  error: { color: colors.terreDark, fontSize: 14, marginTop: spacing.xs },
 });

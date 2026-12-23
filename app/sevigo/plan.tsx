@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from 'expo-router';
 import { Check, FileText, BarChart3, Store } from 'lucide-react-native';
 import { colors, text, radii, spacing, shadow } from '../../src/theme/tokens';
+import { useLayout, Grid } from '../../src/theme/responsive';
 import { Button } from '../../src/components/Button';
 import { alert } from '../../src/lib/alert';
 import { fetchSevigoUsage, setSevigoPlan } from '../../src/lib/sevigo/api';
@@ -15,6 +16,7 @@ import { reportError } from '../../src/lib/reportError';
 
 import { tr, locale } from '../../src/i18n';
 export default function SevigoPlanScreen() {
+  const { inset } = useLayout('list');
   const [usage, setUsage] = useState<SevigoUsage | null>(null);
   const currentPlan: SevigoPlanId = usage?.planId ?? 'payg';
   const setCurrentPlan = (planId: SevigoPlanId) => setUsage(u => ({ ...(u ?? { cycleStart: '', invoicesThisCycle: 0, expiresAt: null, source: 'paid' as const }), planId }));
@@ -70,15 +72,15 @@ export default function SevigoPlanScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={[styles.scroll, inset]} showsVerticalScrollIndicator={false}>
         <Text style={[text.h2, { color: colors.encre }]}>{tr('Choisissez votre formule')}</Text>
         <Text style={[text.body, { color: colors.textMuted }]}>
           {tr("Passez à une formule payante à tout moment — l'abonnement est réglé et prend effet dès confirmation du paiement.")}</Text>
 
 
         {failed && (
-          <Pressable style={styles.errorBox} onPress={load}>
-            <Text style={[text.small, { color: colors.terre }]}>{tr('Impossible de charger vos données. Touchez pour réessayer.')}</Text>
+          <Pressable accessibilityRole="button" style={styles.errorBox} onPress={load}>
+            <Text style={[text.small, { color: colors.terreDark }]}>{tr('Impossible de charger vos données. Touchez pour réessayer.')}</Text>
           </Pressable>
         )}
 
@@ -95,7 +97,7 @@ export default function SevigoPlanScreen() {
 
         <View style={styles.cycleRow}>
           {(['monthly', 'annual'] as const).map(c => (
-            <Pressable key={c} onPress={() => setCycle(c)} style={[styles.cycleChip, cycle === c && styles.cycleChipOn]}>
+            <Pressable accessibilityRole="button" key={c} onPress={() => setCycle(c)} style={[styles.cycleChip, cycle === c && styles.cycleChipOn]}>
               <Text style={[text.small, { color: cycle === c ? colors.white : colors.encre }]}>
                 {c === 'monthly' ? tr('Mensuel') : tr('Annuel · 2 mois offerts')}
               </Text>
@@ -107,14 +109,14 @@ export default function SevigoPlanScreen() {
           <ActivityIndicator color={colors.vert} style={{ marginTop: spacing.xl }} />
         ) : (
           <View style={{ gap: spacing.lg, marginTop: spacing.md }}>
-            {SEVIGO_PLANS.map(plan => {
+            <Grid min={240} max={4} gap={spacing.lg}>{SEVIGO_PLANS.map(plan => {
               const active = plan.id === currentPlan;
               return (
                 <View key={plan.id} style={[styles.card, shadow.card, active && styles.cardActive]}>
                   <View style={styles.cardHead}>
                     <View>
                       <Text style={[text.h3, { color: colors.encre }]}>{plan.label}</Text>
-                      <Text style={[text.bodyMd, { color: colors.vert, marginTop: 2 }]}>{cycle === 'annual' && plan.annualFee > 0 ? tr('{v0} F / an', { v0: plan.annualFee.toLocaleString(locale()) }) : tr(plan.priceLabel)}</Text>
+                      <Text style={[text.bodyMd, { color: colors.vertDark, marginTop: 2 }]}>{cycle === 'annual' && plan.annualFee > 0 ? tr('{v0} F / an', { v0: plan.annualFee.toLocaleString(locale()) }) : tr(plan.priceLabel)}</Text>
                       {cycle === 'annual' && plan.annualFee > 0 && (
                         <Text style={[text.small, { color: colors.textMuted }]}>
                           {tr('soit')} {Math.round(plan.annualFee / 12).toLocaleString(locale())} {tr('F / mois · 2 mois offerts')}</Text>
@@ -123,7 +125,7 @@ export default function SevigoPlanScreen() {
                     {active && (
                       <View style={styles.activeTag}>
                         <Check size={13} color={colors.vert} />
-                        <Text style={[text.label, { color: colors.vert }]}>{tr('ACTUELLE')}</Text>
+                        <Text style={[text.label, { color: colors.vertDark }]}>{tr('ACTUELLE')}</Text>
                       </View>
                     )}
                   </View>
@@ -153,7 +155,7 @@ export default function SevigoPlanScreen() {
                   />
                 </View>
               );
-            })}
+            })}</Grid>
           </View>
         )}
       </ScrollView>
@@ -183,7 +185,7 @@ const styles = StyleSheet.create({
   scroll: { padding: spacing.xl, paddingBottom: spacing.xxxl, gap: spacing.sm },
   cycleRow: { flexDirection: 'row', gap: spacing.xs, marginTop: spacing.md },
   cycleChip: { paddingHorizontal: spacing.md, paddingVertical: 7, borderRadius: radii.pill, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.white },
-  cycleChipOn: { backgroundColor: colors.vert, borderColor: colors.vert },
+  cycleChipOn: { backgroundColor: colors.vertDark, borderColor: colors.vert },
   errorBox: { backgroundColor: '#FBE9E3', borderRadius: radii.md, padding: spacing.md, marginTop: spacing.md },
   statusBanner: { backgroundColor: colors.surface, borderRadius: radii.md, padding: spacing.md, marginTop: spacing.md, gap: 2 },
   card: { backgroundColor: colors.white, borderRadius: radii.xl, padding: spacing.lg, borderWidth: 1, borderColor: 'rgba(6,41,31,0.05)' },

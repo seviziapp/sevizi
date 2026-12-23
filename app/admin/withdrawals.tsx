@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, ScrollView, Pressable } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Wallet, CheckCircle, Clock, Phone } from 'lucide-react-native';
 import { colors, text, radii, spacing, shadow } from '../../src/theme/tokens';
+import { useLayout, Grid } from '../../src/theme/responsive';
 import { fetchWithdrawalRequests, markWithdrawalSent, fetchMyProfile } from '../../src/lib/api';
 import type { WithdrawalRequest } from '../../src/lib/types';
 import { reportError } from '../../src/lib/reportError';
@@ -15,6 +16,7 @@ function timeAgo(iso: string) {
 }
 
 export default function Withdrawals() {
+  const { inset } = useLayout('list');
   const [requests, setRequests] = useState<WithdrawalRequest[]>([]);
   const [sending, setSending] = useState<string | null>(null);
   const [access, setAccess] = useState<'checking' | 'ok' | 'denied'>('checking');
@@ -54,7 +56,7 @@ export default function Withdrawals() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      <View style={styles.header}>
+      <View style={[styles.header, inset]}>
         <Wallet size={24} color={colors.vert} />
         <Text style={[text.h2, { color: colors.encre }]}>Retraits</Text>
         {pending.length > 0 && (
@@ -64,7 +66,7 @@ export default function Withdrawals() {
         )}
       </View>
 
-      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={[styles.scroll, inset]} showsVerticalScrollIndicator={false}>
         {pending.length === 0 && (
           <View style={styles.empty}>
             <CheckCircle size={48} color={colors.border} />
@@ -75,16 +77,16 @@ export default function Withdrawals() {
         {pending.length > 0 && (
           <>
             <Text style={[text.label, { color: colors.textMuted }]}>EN ATTENTE ({pending.length})</Text>
-            {pending.map(r => (
+            <Grid>{pending.map(r => (
               <WithdrawalCard key={r.id} req={r} onSend={() => send(r.id)} sending={sending === r.id} />
-            ))}
+            ))}</Grid>
           </>
         )}
 
         {resolved.length > 0 && (
           <>
             <Text style={[text.label, { color: colors.textMuted, marginTop: spacing.lg }]}>HISTORIQUE</Text>
-            {resolved.map(r => <WithdrawalCard key={r.id} req={r} />)}
+            <Grid>{resolved.map(r => <WithdrawalCard key={r.id} req={r} />)}</Grid>
           </>
         )}
       </ScrollView>
@@ -104,7 +106,7 @@ function WithdrawalCard({ req, onSend, sending }: { req: WithdrawalRequest; onSe
           <Text style={[text.bodyMd, { color: colors.encre }]}>{req.providerName}</Text>
           <Text style={[text.small, { color: colors.textMuted }]}>{timeAgo(req.requestedAt)}</Text>
         </View>
-        <Text style={[text.data, { color: colors.encre, fontSize: 18 }]}>{req.amount.toLocaleString('fr-FR')} F</Text>
+        <Text style={[text.data, { color: colors.encre, fontSize: 18, lineHeight: 24 }]}>{req.amount.toLocaleString('fr-FR')} F</Text>
       </View>
 
       <View style={styles.methodRow}>
@@ -118,12 +120,12 @@ function WithdrawalCard({ req, onSend, sending }: { req: WithdrawalRequest; onSe
       </View>
 
       {isPending && onSend && (
-        <Pressable style={styles.sendBtn} onPress={onSend} disabled={sending}>
+        <Pressable accessibilityRole="button" style={styles.sendBtn} onPress={onSend} disabled={sending}>
           <Text style={[text.bodyMd, { color: colors.white }]}>{sending ? 'Envoi…' : 'Marquer comme envoyé'}</Text>
         </Pressable>
       )}
       {!isPending && (
-        <Text style={[text.label, { color: req.status === 'sent' ? colors.vert : colors.terre }]}>
+        <Text style={[text.label, { color: req.status === 'sent' ? colors.vertDark : colors.terreDark }]}>
           {req.status === 'sent' ? 'ENVOYÉ' : 'REFUSÉ'}
         </Text>
       )}
@@ -146,5 +148,5 @@ const styles = StyleSheet.create({
   methodRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   methodTag: { backgroundColor: colors.surface, paddingHorizontal: spacing.sm, paddingVertical: 4, borderRadius: radii.sm },
   phoneRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  sendBtn: { height: 44, borderRadius: radii.md, backgroundColor: colors.vert, alignItems: 'center', justifyContent: 'center' },
+  sendBtn: { height: 44, borderRadius: radii.md, backgroundColor: colors.vertDark, alignItems: 'center', justifyContent: 'center' },
 });

@@ -1,6 +1,7 @@
 import { LanguageSwitch } from '../../src/components/LanguageSwitch';
+import { Toggle } from '../../src/components/Toggle';
 import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, Pressable, Switch, ActivityIndicator, Image } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, Pressable, ActivityIndicator, Image } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import {
@@ -8,7 +9,8 @@ import {
   ChevronRight, Bell, LogOut, Settings, Check, LayoutDashboard, Crown, Trash2, CalendarDays, ListChecks, CalendarClock, UserCircle,
   ArrowLeftRight, Gift,
 } from 'lucide-react-native';
-import { colors, text, radii, spacing, shadow } from '../../src/theme/tokens';
+import { colors, text, radii, spacing, shadow, tapArea } from '../../src/theme/tokens';
+import { useLayout } from '../../src/theme/responsive';
 import { SevigoMark } from '../../src/components/SevigoLogo';
 import { fetchMyProviderProfile, fetchProviderReviews, fetchMyProfile, deleteMyAccount, toggleBookable } from '../../src/lib/api';
 import { supabase } from '../../src/lib/supabase';
@@ -19,10 +21,10 @@ import { reportError } from '../../src/lib/reportError';
 
 import { tr } from '../../src/i18n';
 export default function ProviderProfile() {
+  const { inset } = useLayout('form');
   const router = useRouter();
   const [provider, setProvider] = useState<Provider | null>(null);
   const [reviews, setReviews] = useState<Review[]>([]);
-  const [notifs, setNotifs] = useState(true);
   const [loading, setLoading] = useState(true);
   const [isAdmin, setIsAdmin] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -98,19 +100,19 @@ export default function ProviderProfile() {
   if (!provider) {
     return (
       <SafeAreaView style={styles.safe} edges={['top']}>
-        <View style={styles.emptyWrap}>
+        <View style={[styles.emptyWrap, inset]}>
           <View style={styles.emptyIcon}>
             <UserCircle size={40} color={colors.vert} />
           </View>
           <Text style={[text.h2, { color: colors.encre, textAlign: 'center' }]}>{tr('Complétez votre profil')}</Text>
           <Text style={[text.body, { color: colors.textMuted, textAlign: 'center' }]}>
             {tr('Renseignez le nom de votre entreprise et votre catégorie pour commencer à recevoir des demandes.')}</Text>
-          <Pressable style={styles.emptyCta} onPress={() => router.push('/onboarding/provider-details')}>
+          <Pressable accessibilityRole="button" style={styles.emptyCta} onPress={() => router.push('/onboarding/provider-details')}>
             <Text style={[text.bodyMd, { color: colors.white }]}>{tr('Compléter mon profil')}</Text>
           </Pressable>
-          <Pressable style={styles.emptyLogout} onPress={logout}>
+          <Pressable accessibilityRole="button" style={styles.emptyLogout} onPress={logout}>
             <LogOut size={18} color={colors.terre} />
-            <Text style={[text.bodyMd, { color: colors.terre }]}>{tr('Se déconnecter')}</Text>
+            <Text style={[text.bodyMd, { color: colors.terreDark }]}>{tr('Se déconnecter')}</Text>
           </Pressable>
         </View>
       </SafeAreaView>
@@ -119,7 +121,7 @@ export default function ProviderProfile() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={[styles.scroll, inset]} showsVerticalScrollIndicator={false}>
         {/* Hero */}
         <View style={styles.hero}>
           <View style={styles.avatarWrap}>
@@ -138,7 +140,7 @@ export default function ProviderProfile() {
             {provider?.verified && (
               <View style={styles.verifiedBadge}>
                 <ShieldCheck size={14} color={colors.vert} />
-                <Text style={[text.label, { color: colors.vert }]}>{tr('PROFIL VÉRIFIÉ')}</Text>
+                <Text style={[text.label, { color: colors.vertDark }]}>{tr('PROFIL VÉRIFIÉ')}</Text>
               </View>
             )}
             {provider?.tier === 'pro' && (
@@ -173,15 +175,15 @@ export default function ProviderProfile() {
         <View style={styles.section}>
           <View style={styles.sectionHead}>
             <Text style={[text.label, { color: colors.textMuted }]}>{tr('GALERIE DE TRAVAUX')}</Text>
-            <Pressable onPress={() => router.push('/provider/edit-profile')}>
-              <Text style={[text.small, { color: colors.vert }]}>{tr('Ajouter')}</Text>
+            <Pressable accessibilityRole="button" style={tapArea} onPress={() => router.push('/provider/edit-profile')}>
+              <Text style={[text.small, { color: colors.vertDark }]}>{tr('Ajouter')}</Text>
             </Pressable>
           </View>
           <View style={styles.gallery}>
             {(provider?.gallery ?? []).slice(0, 5).map((url, i) => (
               <Image key={i} source={{ uri: url }} style={styles.galleryItem} resizeMode="cover" />
             ))}
-            <Pressable style={[styles.galleryItem, styles.galleryAdd]} onPress={() => router.push('/provider/edit-profile')}>
+            <Pressable accessibilityRole="button" style={[styles.galleryItem, styles.galleryAdd]} onPress={() => router.push('/provider/edit-profile')}>
               <Text style={[text.display, { color: colors.textMuted, fontSize: 28 }]}>+</Text>
             </Pressable>
           </View>
@@ -216,17 +218,17 @@ export default function ProviderProfile() {
 
         {/* Settings */}
         <View style={styles.settingsList}>
-          <Pressable style={styles.settingRow}>
+          <Pressable accessibilityRole="button" style={styles.settingRow} onPress={() => router.push('/provider/notifications' as any)}>
             <Bell size={20} color={colors.encre} />
             <Text style={[text.bodyMd, { color: colors.encre, flex: 1 }]}>{tr('Notifications')}</Text>
-            <Switch value={notifs} onValueChange={setNotifs} trackColor={{ false: colors.border, true: colors.vert }} thumbColor={colors.white} />
+            <ChevronRight size={18} color={colors.textMuted} />
           </Pressable>
-          <Pressable style={[styles.settingRow, styles.settingBorder]} onPress={() => router.push('/client/home')}>
+          <Pressable accessibilityRole="button" style={[styles.settingRow, styles.settingBorder]} onPress={() => router.push('/client/home')}>
             <ArrowLeftRight size={20} color={colors.encre} />
             <Text style={[text.bodyMd, { color: colors.encre, flex: 1 }]}>{tr('Utiliser Sèvizi comme client')}</Text>
             <ChevronRight size={18} color={colors.textMuted} />
           </Pressable>
-          <Pressable style={[styles.settingRow, styles.settingBorder]} onPress={() => router.push('/provider/upgrade')}>
+          <Pressable accessibilityRole="button" style={[styles.settingRow, styles.settingBorder]} onPress={() => router.push('/provider/upgrade')}>
             <Crown size={20} color={provider?.tier === 'pro' ? colors.soleil : colors.encre} />
             <Text style={[text.bodyMd, { color: colors.encre, flex: 1 }]}>
               {provider?.tier === 'pro' ? tr('Abonnement Sèvizi Pro actif') : tr('Passer à Sèvizi Pro')}
@@ -235,12 +237,12 @@ export default function ProviderProfile() {
               ? <Check size={18} color={colors.vert} />
               : <ChevronRight size={18} color={colors.textMuted} />}
           </Pressable>
-          <Pressable style={[styles.settingRow, styles.settingBorder]} onPress={() => router.push('/sevigo/dashboard')}>
+          <Pressable accessibilityRole="button" style={[styles.settingRow, styles.settingBorder]} onPress={() => router.push('/sevigo/dashboard')}>
             <SevigoMark size={20} />
             <Text style={[text.bodyMd, { color: colors.encre, flex: 1 }]}>{tr('Sèvi Go — Factures & paiements')}</Text>
             <ChevronRight size={18} color={colors.textMuted} />
           </Pressable>
-          <Pressable style={[styles.settingRow, styles.settingBorder]} onPress={() => router.push('/referral' as any)}>
+          <Pressable accessibilityRole="button" style={[styles.settingRow, styles.settingBorder]} onPress={() => router.push('/referral' as any)}>
             <Gift size={20} color={colors.encre} />
             <Text style={[text.bodyMd, { color: colors.encre, flex: 1 }]}>{tr('Programme de parrainage')}</Text>
             <ChevronRight size={18} color={colors.textMuted} />
@@ -248,28 +250,28 @@ export default function ProviderProfile() {
           <Pressable style={[styles.settingRow, styles.settingBorder]} disabled={savingBookable} onPress={() => onToggleBookable(!bookable)}>
             <CalendarDays size={20} color={colors.encre} />
             <Text style={[text.bodyMd, { color: colors.encre, flex: 1 }]}>{tr('Rendez-vous en ligne')}</Text>
-            <Switch value={bookable} onValueChange={onToggleBookable} disabled={savingBookable} trackColor={{ false: colors.border, true: colors.vert }} thumbColor={colors.white} />
+            <Toggle label={tr('Rendez-vous en ligne')} value={bookable} onChange={onToggleBookable} disabled={savingBookable} />
           </Pressable>
           {bookable && (
             <>
-              <Pressable style={[styles.settingRow, styles.settingBorder]} onPress={() => router.push('/provider/services')}>
+              <Pressable accessibilityRole="button" style={[styles.settingRow, styles.settingBorder]} onPress={() => router.push('/provider/services')}>
                 <ListChecks size={20} color={colors.encre} />
                 <Text style={[text.bodyMd, { color: colors.encre, flex: 1 }]}>{tr('Mes services & tarifs')}</Text>
                 <ChevronRight size={18} color={colors.textMuted} />
               </Pressable>
-              <Pressable style={[styles.settingRow, styles.settingBorder]} onPress={() => router.push('/provider/hours')}>
+              <Pressable accessibilityRole="button" style={[styles.settingRow, styles.settingBorder]} onPress={() => router.push('/provider/hours')}>
                 <Clock size={20} color={colors.encre} />
                 <Text style={[text.bodyMd, { color: colors.encre, flex: 1 }]}>{tr('Mes horaires')}</Text>
                 <ChevronRight size={18} color={colors.textMuted} />
               </Pressable>
-              <Pressable style={[styles.settingRow, styles.settingBorder]} onPress={() => router.push('/provider/agenda')}>
+              <Pressable accessibilityRole="button" style={[styles.settingRow, styles.settingBorder]} onPress={() => router.push('/provider/agenda')}>
                 <CalendarClock size={20} color={colors.encre} />
                 <Text style={[text.bodyMd, { color: colors.encre, flex: 1 }]}>{tr('Mon agenda')}</Text>
                 <ChevronRight size={18} color={colors.textMuted} />
               </Pressable>
             </>
           )}
-          <Pressable style={[styles.settingRow, styles.settingBorder]} onPress={() => router.push('/provider/verification')}>
+          <Pressable accessibilityRole="button" style={[styles.settingRow, styles.settingBorder]} onPress={() => router.push('/provider/verification')}>
             <ShieldCheck size={20} color={provider?.verified ? colors.vert : colors.encre} />
             <Text style={[text.bodyMd, { color: colors.encre, flex: 1 }]}>
               {provider?.verified ? tr('Entreprise vérifiée') : tr('Vérifier mon entreprise')}
@@ -278,26 +280,26 @@ export default function ProviderProfile() {
               ? <Check size={18} color={colors.vert} />
               : <ChevronRight size={18} color={colors.textMuted} />}
           </Pressable>
-          <Pressable style={[styles.settingRow, styles.settingBorder]} onPress={() => router.push('/provider/edit-profile')}>
+          <Pressable accessibilityRole="button" style={[styles.settingRow, styles.settingBorder]} onPress={() => router.push('/provider/edit-profile')}>
             <Settings size={20} color={colors.encre} />
             <Text style={[text.bodyMd, { color: colors.encre, flex: 1 }]}>{tr('Modifier mon profil')}</Text>
             <ChevronRight size={18} color={colors.textMuted} />
           </Pressable>
           {isAdmin && (
-            <Pressable style={[styles.settingRow, styles.settingBorder]} onPress={() => router.push('/admin/dashboard')}>
+            <Pressable accessibilityRole="button" style={[styles.settingRow, styles.settingBorder]} onPress={() => router.push('/admin/dashboard')}>
               <LayoutDashboard size={20} color={colors.encre} />
               <Text style={[text.bodyMd, { color: colors.encre, flex: 1 }]}>{tr('Espace admin')}</Text>
               <ChevronRight size={18} color={colors.textMuted} />
             </Pressable>
           )}
           <View style={[styles.settingRow, styles.settingBorder]}><LanguageSwitch /></View>
-          <Pressable style={[styles.settingRow, styles.settingBorder]} onPress={logout}>
+          <Pressable accessibilityRole="button" style={[styles.settingRow, styles.settingBorder]} onPress={logout}>
             <LogOut size={20} color={colors.terre} />
-            <Text style={[text.bodyMd, { color: colors.terre, flex: 1 }]}>{tr('Se déconnecter')}</Text>
+            <Text style={[text.bodyMd, { color: colors.terreDark, flex: 1 }]}>{tr('Se déconnecter')}</Text>
           </Pressable>
-          <Pressable style={[styles.settingRow, styles.settingBorder]} onPress={confirmDeleteAccount} disabled={deleting}>
+          <Pressable accessibilityRole="button" style={[styles.settingRow, styles.settingBorder]} onPress={confirmDeleteAccount} disabled={deleting}>
             {deleting ? <ActivityIndicator size="small" color={colors.terre} /> : <Trash2 size={20} color={colors.terre} />}
-            <Text style={[text.bodyMd, { color: colors.terre, flex: 1 }]}>
+            <Text style={[text.bodyMd, { color: colors.terreDark, flex: 1 }]}>
               {deleting ? tr('Suppression en cours…') : tr('Supprimer mon compte')}
             </Text>
           </Pressable>
@@ -311,8 +313,8 @@ function Stat({ value, label, icon }: { value: string; label: string; icon: Reac
   return (
     <View style={styles.stat}>
       {icon}
-      <Text style={[text.data, { color: colors.encre, fontSize: 18 }]}>{value}</Text>
-      <Text style={[text.label, { color: colors.textMuted }]}>{label.toUpperCase()}</Text>
+      <Text style={[text.data, { color: colors.encre, fontSize: 18, lineHeight: 24 }]}>{value}</Text>
+      <Text style={[text.caption, { color: colors.textMuted }]} numberOfLines={1}>{label}</Text>
     </View>
   );
 }
@@ -322,7 +324,7 @@ const styles = StyleSheet.create({
   scroll: { padding: spacing.xl, paddingBottom: spacing.xxxl, gap: spacing.xl },
   emptyWrap: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.md, padding: spacing.xxl },
   emptyIcon: { width: 72, height: 72, borderRadius: 36, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center', marginBottom: spacing.sm },
-  emptyCta: { backgroundColor: colors.vert, borderRadius: radii.md, height: 52, paddingHorizontal: spacing.xxl, alignItems: 'center', justifyContent: 'center', marginTop: spacing.md, ...shadow.glow },
+  emptyCta: { backgroundColor: colors.vertDark, borderRadius: radii.md, height: 52, paddingHorizontal: spacing.xxl, alignItems: 'center', justifyContent: 'center', marginTop: spacing.md, ...shadow.glow },
   emptyLogout: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.sm },
   hero: { alignItems: 'center', gap: spacing.sm },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
@@ -337,8 +339,8 @@ const styles = StyleSheet.create({
   stars: { flexDirection: 'row', gap: 2 },
   section: { gap: spacing.sm },
   sectionHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  gallery: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.sm },
-  galleryItem: { flex: 1, aspectRatio: 1, borderRadius: radii.md, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
+  gallery: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.sm },
+  galleryItem: { width: 96, height: 96, borderRadius: radii.md, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
   galleryAdd: { borderWidth: 1.5, borderColor: colors.border, borderStyle: 'dashed', backgroundColor: colors.white },
   reviewCard: { backgroundColor: colors.white, borderRadius: radii.md, padding: spacing.lg, borderWidth: 1, borderColor: colors.border, gap: spacing.xs },
   reviewHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },

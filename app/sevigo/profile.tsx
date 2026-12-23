@@ -4,18 +4,20 @@ import React, { useCallback, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, Pressable, ActivityIndicator, Image, Linking } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect } from 'expo-router';
-import { Building2, ChevronRight, CreditCard, FileText, Globe, LifeBuoy, LogOut, Mail, MapPin, Pencil, Phone, Shield, Trash2, Wallet } from 'lucide-react-native';
+import { ArrowLeftRight, Building2, ChevronRight, CreditCard, FileText, Globe, LifeBuoy, LogOut, Mail, MapPin, Pencil, Phone, Shield, Trash2, Wallet } from 'lucide-react-native';
 import { colors, text, radii, spacing, shadow } from '../../src/theme/tokens';
+import { useLayout } from '../../src/theme/responsive';
 import { LanguageSwitch } from '../../src/components/LanguageSwitch';
 import { supabase } from '../../src/lib/supabase';
 import { fetchSevigoAccount, fetchSevigoBusinessProfile, fetchSevigoUsage, SevigoAccount } from '../../src/lib/sevigo/api';
 import { planById } from '../../src/lib/sevigo/types';
 import type { SevigoBusinessProfile, SevigoUsage } from '../../src/lib/sevigo/types';
-import { SUPPORT_EMAIL } from '../../src/lib/brand';
+import { SUPPORT_EMAIL, isSevigoBrand } from '../../src/lib/brand';
 import { reportError } from '../../src/lib/reportError';
 
 import { tr } from '../../src/i18n';
 export default function SevigoProfile() {
+  const { inset } = useLayout('form');
   const router = useRouter();
   const [account, setAccount] = useState<SevigoAccount | null>(null);
   const [biz, setBiz] = useState<SevigoBusinessProfile | null>(null);
@@ -46,14 +48,14 @@ export default function SevigoProfile() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={[styles.scroll, inset]} showsVerticalScrollIndicator={false}>
         <Text style={[text.h2, { color: colors.encre }]}>{tr('Mon profil')}</Text>
 
         {loading ? (
           <ActivityIndicator color={colors.vert} style={{ marginVertical: spacing.xl }} />
         ) : failed ? (
-          <Pressable style={styles.errorBox} onPress={load}>
-            <Text style={[text.small, { color: colors.terre, flex: 1 }]}>{tr('Impossible de charger votre profil. Touchez pour réessayer.')}</Text>
+          <Pressable accessibilityRole="button" style={styles.errorBox} onPress={load}>
+            <Text style={[text.small, { color: colors.terreDark, flex: 1 }]}>{tr('Impossible de charger votre profil. Touchez pour réessayer.')}</Text>
           </Pressable>
         ) : (
           <>
@@ -90,9 +92,9 @@ export default function SevigoProfile() {
                 <Text style={[text.small, { color: colors.textMuted }]}>
                   {tr('Ajoutez le nom et le logo de votre entreprise : ils apparaîtront sur vos factures.')}</Text>
               )}
-              <Pressable style={styles.editBtn} onPress={() => router.push('/sevigo/business-profile')}>
+              <Pressable accessibilityRole="button" style={styles.editBtn} onPress={() => router.push('/sevigo/business-profile')}>
                 <Pencil size={14} color={colors.vert} />
-                <Text style={[text.small, { color: colors.vert }]}>{biz ? tr('Modifier') : tr('Compléter mon profil')}</Text>
+                <Text style={[text.small, { color: colors.vertDark }]}>{biz ? tr('Modifier') : tr('Compléter mon profil')}</Text>
               </Pressable>
             </View>
 
@@ -102,6 +104,12 @@ export default function SevigoProfile() {
               <Row icon={<Wallet size={18} color={colors.encre} />} label={tr('Portefeuille')} onPress={() => router.push('/sevigo/wallet')} divider />
             </View>
           </>
+        )}
+
+        {!isSevigoBrand() && (
+          <View style={[styles.list, shadow.card]}>
+            <Row icon={<ArrowLeftRight size={18} color={colors.encre} />} label={tr('Retour à Sèvizi')} onPress={() => router.navigate('/' as any)} />
+          </View>
         )}
 
         {/* Always reachable, even when the profile could not load */}
@@ -117,9 +125,9 @@ export default function SevigoProfile() {
           <Row icon={<Trash2 size={18} color={colors.terre} />} label={tr('Supprimer mon compte')} danger onPress={() => router.push('/legal/delete-account' as any)} divider />
         </View>
 
-        <Pressable style={styles.logout} onPress={logout} disabled={signingOut}>
+        <Pressable accessibilityRole="button" style={styles.logout} onPress={logout} disabled={signingOut}>
           {signingOut ? <ActivityIndicator color={colors.terre} /> : <LogOut size={18} color={colors.terre} />}
-          <Text style={[text.bodyMd, { color: colors.terre }]}>{tr('Se déconnecter')}</Text>
+          <Text style={[text.bodyMd, { color: colors.terreDark }]}>{tr('Se déconnecter')}</Text>
         </Pressable>
       </ScrollView>
     </SafeAreaView>
@@ -137,9 +145,9 @@ function InfoLine({ icon, value }: { icon: React.ReactNode; value: string }) {
 
 function Row({ icon, label, value, onPress, divider, danger }: { icon: React.ReactNode; label: string; value?: string; onPress: () => void; divider?: boolean; danger?: boolean }) {
   return (
-    <Pressable style={[styles.row, divider && styles.rowDivider]} onPress={onPress}>
+    <Pressable accessibilityRole="button" style={[styles.row, divider && styles.rowDivider]} onPress={onPress}>
       {icon}
-      <Text style={[text.body, { color: danger ? colors.terre : colors.encre, flex: 1 }]}>{label}</Text>
+      <Text style={[text.body, { color: danger ? colors.terreDark : colors.encre, flex: 1 }]}>{label}</Text>
       {!!value && <Text style={[text.small, { color: colors.textMuted, flexShrink: 1 }]} numberOfLines={1}>{value}</Text>}
       <ChevronRight size={16} color={colors.textMuted} />
     </Pressable>
@@ -156,7 +164,7 @@ const styles = StyleSheet.create({
   logo: { width: 44, height: 44, borderRadius: radii.md },
   logoEmpty: { backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
   infoLine: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  editBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', paddingVertical: 6 },
+  editBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', minHeight: 40 },
   list: { backgroundColor: colors.white, borderRadius: radii.lg, borderWidth: 1, borderColor: colors.border, overflow: 'hidden' },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.lg, minHeight: 52 },
   rowDivider: { borderTopWidth: 1, borderTopColor: 'rgba(6,41,31,0.05)' },

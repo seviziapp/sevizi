@@ -5,6 +5,7 @@ import { useRouter } from 'expo-router';
 import { MapPin, Clock, ChevronRight, Crown } from 'lucide-react-native';
 import { CategoryIcon } from '../../src/components/CategoryIcon';
 import { colors, text, radii, spacing, shadow } from '../../src/theme/tokens';
+import { useLayout, Grid } from '../../src/theme/responsive';
 import { fetchNearbyRequests, resolveMyLocation, fetchMyProviderProfile, LOME } from '../../src/lib/api';
 import { CATEGORIES, type ServiceRequest, type ServiceCategory, type GeoPoint } from '../../src/lib/types';
 import { timeAgo, agoText } from '../../src/lib/format';
@@ -12,6 +13,7 @@ import { reportError } from '../../src/lib/reportError';
 
 import { tr } from '../../src/i18n';
 export default function ProviderRequests() {
+  const { inset } = useLayout('list');
   const router = useRouter();
   const [requests, setRequests] = useState<ServiceRequest[]>([]);
   const [filter, setFilter] = useState<ServiceCategory | null>(null);
@@ -46,26 +48,26 @@ export default function ProviderRequests() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      <View style={styles.header}>
+      <View style={[styles.header, inset]}>
         <Text style={[text.h2, { color: colors.encre }]}>{tr('Demandes proches')}</Text>
       </View>
 
       {/* Category filter chips */}
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipsScroll} contentContainerStyle={styles.chips}>
-        <Pressable style={[styles.chip, !filter && styles.chipActive]} onPress={() => setFilter(null)}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipsScroll} contentContainerStyle={[styles.chips, inset]}>
+        <Pressable accessibilityRole="button" style={[styles.chip, !filter && styles.chipActive]} onPress={() => setFilter(null)}>
           <Text style={[text.small, { color: !filter ? colors.white : colors.encre }]}>{tr('Toutes')}</Text>
         </Pressable>
         {topCats.map(c => (
-          <Pressable key={c.key} style={[styles.chip, filter === c.key && styles.chipActive]} onPress={() => setFilter(c.key)}>
+          <Pressable accessibilityRole="button" key={c.key} style={[styles.chip, filter === c.key && styles.chipActive]} onPress={() => setFilter(c.key)}>
             <CategoryIcon category={c.key} size={14} color={filter === c.key ? colors.white : colors.vert} />
             <Text style={[text.small, { color: filter === c.key ? colors.white : colors.encre }]}>{c.label}</Text>
           </Pressable>
         ))}
       </ScrollView>
 
-      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={[styles.scroll, inset]} showsVerticalScrollIndicator={false}>
         {!isPro && sorted.length > 0 && (
-          <Pressable style={styles.upsell} onPress={() => router.push('/provider/upgrade')}>
+          <Pressable accessibilityRole="button" style={styles.upsell} onPress={() => router.push('/provider/upgrade')}>
             <Crown size={14} color={colors.soleil} fill={colors.soleil} />
             <Text style={[text.small, { color: colors.encre, flex: 1 }]}>
               {tr('Sèvizi Pro vous place en premier auprès des clients proches. Passez à Pro.')}</Text>
@@ -77,13 +79,13 @@ export default function ProviderRequests() {
               {tr("Aucune demande dans votre zone pour l'instant.")}</Text>
           </View>
         )}
-        {sorted.map(r => (
+        <Grid>{sorted.map(r => (
           <RequestCard
             key={r.id}
             req={r}
             onPress={() => router.push({ pathname: '/provider/send-offer', params: { requestId: r.id, description: r.description, category: r.category } })}
           />
-        ))}
+        ))}</Grid>
       </ScrollView>
     </SafeAreaView>
   );
@@ -95,7 +97,7 @@ function RequestCard({ req, onPress }: { req: ServiceRequest; onPress: () => voi
   const offersCount = req.offersCount ?? 0;
 
   return (
-    <Pressable style={[styles.card, shadow.card, req.urgent && styles.cardUrgent]} onPress={onPress}>
+    <Pressable accessibilityRole="button" style={[styles.card, shadow.card, req.urgent && styles.cardUrgent]} onPress={onPress}>
       <View style={styles.cardTop}>
         <View style={styles.catIcon}>
           <CategoryIcon category={req.category} size={20} />
@@ -105,7 +107,7 @@ function RequestCard({ req, onPress }: { req: ServiceRequest; onPress: () => voi
             <Text style={[text.bodyMd, { color: colors.encre }]}>{cat?.label}</Text>
             {req.urgent && (
               <View style={styles.urgentBadge}>
-                <Text style={[text.label, { color: colors.terre }]}>{tr('URGENT')}</Text>
+                <Text style={[text.label, { color: colors.terreDark }]}>{tr('URGENT')}</Text>
               </View>
             )}
           </View>
@@ -128,7 +130,7 @@ function RequestCard({ req, onPress }: { req: ServiceRequest; onPress: () => voi
           <Text style={[text.label, { color: colors.textMuted }]}>{agoText(req.createdAt)}</Text>
         </View>
         <View style={[styles.offersTag, offersCount === 0 && styles.offersTagNew]}>
-          <Text style={[text.label, { color: offersCount === 0 ? colors.vert : colors.textMuted }]}>
+          <Text style={[text.label, { color: offersCount === 0 ? colors.vertDark : colors.textMuted }]}>
             {offersCount === 0 ? tr('Nouveau') : tr('{offersCount} offre{s1}', { offersCount: offersCount, s1: offersCount > 1 ? 's' : '' })}
           </Text>
         </View>

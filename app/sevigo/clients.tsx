@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { ArrowLeft, Plus, Search, X, Users, Phone, Mail, MapPin, Store, FileText, Trash2, Pencil } from 'lucide-react-native';
 import { colors, text, radii, spacing, shadow } from '../../src/theme/tokens';
+import { useLayout, Grid } from '../../src/theme/responsive';
 import { Button } from '../../src/components/Button';
 import { fetchSevigoUsage } from '../../src/lib/sevigo/api';
 import { alert } from '../../src/lib/alert';
@@ -19,6 +20,7 @@ type Draft = { id?: string; name: string; phone: string; email: string; address:
 const EMPTY: Draft = { name: '', phone: '', email: '', address: '', notes: '' };
 
 export default function Clients() {
+  const { inset } = useLayout('list');
   const router = useRouter();
   // The till is an Unlimited feature; the client list itself is for every plan.
   const [hasPos, setHasPos] = useState(false);
@@ -77,26 +79,26 @@ export default function Clients() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      <View style={styles.header}>
-        <Pressable style={[styles.iconBtn, shadow.sm]} onPress={() => sevigoBack(router)}><ArrowLeft size={22} color={colors.encre} /></Pressable>
+      <View style={[styles.header, inset]}>
+        <Pressable accessibilityRole="button" accessibilityLabel={tr('Retour')} style={[styles.iconBtn, shadow.sm]} onPress={() => sevigoBack(router)}><ArrowLeft size={22} color={colors.encre} /></Pressable>
         <Text style={[text.h2, { color: colors.encre }]}>{tr('Clients')}</Text>
-        <Pressable style={[styles.iconBtn, shadow.sm]} onPress={() => openDraft({ ...EMPTY })}><Plus size={22} color={colors.encre} /></Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel={tr('Ajouter')} style={[styles.iconBtn, shadow.sm]} onPress={() => openDraft({ ...EMPTY })}><Plus size={22} color={colors.encre} /></Pressable>
       </View>
 
       <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
-      <ScrollView ref={scrollRef} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+      <ScrollView ref={scrollRef} contentContainerStyle={[styles.scroll, inset]} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         {draft && (
           <View style={[styles.card, shadow.card, { gap: spacing.sm }]}>
             <View style={styles.rowBetween}>
               <Text style={[text.bodyMd, { color: colors.encre }]}>{draft.id ? tr('Modifier le client') : tr('Nouveau client')}</Text>
-              <Pressable onPress={() => setDraft(null)}><X size={20} color={colors.textMuted} /></Pressable>
+              <Pressable accessibilityRole="button" accessibilityLabel={tr('Fermer')} onPress={() => setDraft(null)}><X size={20} color={colors.textMuted} /></Pressable>
             </View>
             <TextInput style={styles.input} placeholder={tr('Nom *')} placeholderTextColor={colors.textMuted} value={draft.name} onChangeText={t => setDraft({ ...draft, name: t })} maxLength={80} />
             <TextInput style={styles.input} placeholder={tr('Téléphone')} placeholderTextColor={colors.textMuted} value={draft.phone} onChangeText={t => setDraft({ ...draft, phone: t })} keyboardType="phone-pad" />
             <TextInput style={styles.input} placeholder={tr('Email')} placeholderTextColor={colors.textMuted} value={draft.email} onChangeText={t => setDraft({ ...draft, email: t })} keyboardType="email-address" autoCapitalize="none" />
             <TextInput style={styles.input} placeholder={tr('Adresse')} placeholderTextColor={colors.textMuted} value={draft.address} onChangeText={t => setDraft({ ...draft, address: t })} />
             <TextInput style={[styles.input, { height: 76, paddingTop: 12 }]} placeholder={tr('Notes (préférences, remarques…)')} placeholderTextColor={colors.textMuted} value={draft.notes} onChangeText={t => setDraft({ ...draft, notes: t })} multiline textAlignVertical="top" maxLength={500} />
-            {!!error && <Text style={{ color: colors.terre, fontSize: 14 }}>{error}</Text>}
+            {!!error && <Text style={{ color: colors.terreDark, fontSize: 14 }}>{error}</Text>}
             <Button label={tr('Enregistrer')} onPress={submit} loading={saving} />
           </View>
         )}
@@ -113,12 +115,12 @@ export default function Clients() {
               {clients.length === 0 ? tr('Aucun client. Touchez + pour enregistrer le premier.') : tr('Aucun résultat.')}
             </Text>
           </View>
-        ) : shown.map(c => {
+        ) : <Grid>{shown.map(c => {
           const open = openId === c.id;
           const spent = (history ?? []).filter(h => h.counted).reduce((s, h) => s + h.total, 0);
           return (
             <View key={c.id} style={[styles.card, shadow.card]}>
-              <Pressable style={styles.row} onPress={() => toggle(c)}>
+              <Pressable accessibilityRole="button" style={styles.row} onPress={() => toggle(c)}>
                 <View style={styles.avatar}><Text style={[text.bodyMd, { color: colors.white }]}>{c.name[0]?.toUpperCase()}</Text></View>
                 <View style={{ flex: 1 }}>
                   <Text style={[text.bodyMd, { color: colors.encre }]} numberOfLines={1}>{c.name}</Text>
@@ -139,35 +141,35 @@ export default function Clients() {
 
                   <View style={styles.totalBox}>
                     <Text style={[text.label, { color: colors.textMuted }]}>{tr('TOTAL DÉPENSÉ')}</Text>
-                    <Text style={[text.data, { color: colors.encre, fontSize: 22 }]}>{history ? money(spent) : '…'}</Text>
+                    <Text style={[text.data, { color: colors.encre, fontSize: 22, lineHeight: 26 }]}>{history ? money(spent) : '…'}</Text>
                     <Text style={[text.label, { color: colors.textMuted }]}>{tr('Ventes terminées + factures payées')}</Text>
                   </View>
 
                   {history === null ? <ActivityIndicator color={colors.vert} /> : history.length === 0 ? (
                     <Text style={[text.small, { color: colors.textMuted }]}>{tr('Aucun achat enregistré pour ce client.')}</Text>
                   ) : history.slice(0, 10).map(h => (
-                    <Pressable key={h.kind + h.id} style={styles.histRow}
+                    <Pressable accessibilityRole="button" key={h.kind + h.id} style={styles.histRow}
                       onPress={() => h.kind === 'invoice' && router.push({ pathname: '/sevigo/invoice/[id]', params: { id: h.id } })}>
                       <Text style={[text.small, { color: colors.encre, flex: 1 }]}>
                         {h.kind === 'sale' ? tr('Vente') : tr('Facture')} {h.label} · {new Date(h.createdAt).toLocaleDateString(locale())}
                       </Text>
-                      <Text style={[text.small, { color: h.counted ? colors.vert : colors.textMuted }]}>{money(h.total)}</Text>
+                      <Text style={[text.small, { color: h.counted ? colors.vertDark : colors.textMuted }]}>{money(h.total)}</Text>
                     </Pressable>
                   ))}
 
                   <View style={styles.footerActions}>
-                    <Pressable style={styles.linkBtn} onPress={() => openDraft({ id: c.id, name: c.name, phone: c.phone ?? '', email: c.email ?? '', address: c.address ?? '', notes: c.notes ?? '' })}>
+                    <Pressable accessibilityRole="button" style={styles.linkBtn} onPress={() => openDraft({ id: c.id, name: c.name, phone: c.phone ?? '', email: c.email ?? '', address: c.address ?? '', notes: c.notes ?? '' })}>
                       <Pencil size={14} color={colors.encre} /><Text style={[text.small, { color: colors.encre }]}>{tr('Modifier')}</Text>
                     </Pressable>
-                    <Pressable style={styles.linkBtn} onPress={() => confirmDelete(c)}>
-                      <Trash2 size={14} color={colors.terre} /><Text style={[text.small, { color: colors.terre }]}>{tr('Supprimer')}</Text>
+                    <Pressable accessibilityRole="button" style={styles.linkBtn} onPress={() => confirmDelete(c)}>
+                      <Trash2 size={14} color={colors.terre} /><Text style={[text.small, { color: colors.terreDark }]}>{tr('Supprimer')}</Text>
                     </Pressable>
                   </View>
                 </View>
               )}
             </View>
           );
-        })}
+        })}</Grid>}
       </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -176,7 +178,7 @@ export default function Clients() {
 
 function Chip({ icon, label, onPress }: { icon: React.ReactNode; label: string; onPress: () => void }) {
   return (
-    <Pressable style={styles.chip} onPress={onPress}>{icon}<Text style={[text.small, { color: colors.vert }]}>{label}</Text></Pressable>
+    <Pressable accessibilityRole="button" style={styles.chip} onPress={onPress}>{icon}<Text style={[text.small, { color: colors.vertDark }]}>{label}</Text></Pressable>
   );
 }
 function Line({ icon, t }: { icon: React.ReactNode; t: string }) {
@@ -186,7 +188,7 @@ function Line({ icon, t }: { icon: React.ReactNode; t: string }) {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.creme },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
-  iconBtn: { width: 40, height: 40, borderRadius: radii.md, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' },
+  iconBtn: { width: 44, height: 44, borderRadius: radii.md, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' },
   scroll: { padding: spacing.xl, paddingTop: 0, gap: spacing.md, paddingBottom: spacing.xxxl },
   card: { backgroundColor: colors.white, borderRadius: radii.lg, padding: spacing.lg, borderWidth: 1, borderColor: colors.border },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },

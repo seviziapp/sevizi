@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, ScrollView, Pressable } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AlertTriangle, CheckCircle, Clock } from 'lucide-react-native';
 import { colors, text, radii, spacing, shadow } from '../../src/theme/tokens';
+import { useLayout, Grid } from '../../src/theme/responsive';
 import { fetchDisputes, resolveDispute } from '../../src/lib/api';
 import type { Dispute } from '../../src/lib/types';
 import { reportError } from '../../src/lib/reportError';
@@ -15,6 +16,7 @@ function timeAgo(iso: string) {
 }
 
 export default function Disputes() {
+  const { inset } = useLayout('list');
   const [disputes, setDisputes] = useState<Dispute[]>([]);
 
   useEffect(() => {
@@ -31,7 +33,7 @@ export default function Disputes() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      <View style={styles.header}>
+      <View style={[styles.header, inset]}>
         <AlertTriangle size={24} color={colors.terre} />
         <Text style={[text.h2, { color: colors.encre }]}>Litiges</Text>
         {open.length > 0 && (
@@ -41,7 +43,7 @@ export default function Disputes() {
         )}
       </View>
 
-      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={[styles.scroll, inset]} showsVerticalScrollIndicator={false}>
         {open.length === 0 && (
           <View style={styles.empty}>
             <CheckCircle size={48} color={colors.border} />
@@ -52,14 +54,14 @@ export default function Disputes() {
         {open.length > 0 && (
           <>
             <Text style={[text.label, { color: colors.textMuted }]}>OUVERTS ({open.length})</Text>
-            {open.map(d => <DisputeCard key={d.id} dispute={d} onResolve={() => resolve(d.id)} />)}
+            <Grid>{open.map(d => <DisputeCard key={d.id} dispute={d} onResolve={() => resolve(d.id)} />)}</Grid>
           </>
         )}
 
         {resolved.length > 0 && (
           <>
             <Text style={[text.label, { color: colors.textMuted }]}>RÉSOLUS ({resolved.length})</Text>
-            {resolved.map(d => <DisputeCard key={d.id} dispute={d} />)}
+            <Grid>{resolved.map(d => <DisputeCard key={d.id} dispute={d} />)}</Grid>
           </>
         )}
       </ScrollView>
@@ -89,7 +91,7 @@ function DisputeCard({ dispute, onResolve }: { dispute: Dispute; onResolve?: () 
           </View>
         </View>
         <View style={[styles.statusBadge, isOpen ? styles.statusOpen : styles.statusDone]}>
-          <Text style={[text.label, { color: isOpen ? colors.terre : colors.vert }]}>
+          <Text style={[text.label, { color: isOpen ? colors.terreDark : colors.vertDark }]}>
             {isOpen ? 'OUVERT' : 'RÉSOLU'}
           </Text>
         </View>
@@ -97,7 +99,7 @@ function DisputeCard({ dispute, onResolve }: { dispute: Dispute; onResolve?: () 
 
       {!!dispute.reporterName && (
         <View style={styles.reporterRow}>
-          <Text style={[text.label, { color: colors.terre }]}>
+          <Text style={[text.label, { color: colors.terreDark }]}>
             Signalé par {dispute.reporterName}{dispute.reporterRole ? ` · ${dispute.reporterRole === 'prestataire' ? 'Prestataire' : 'Client'}` : ''}
           </Text>
         </View>
@@ -110,7 +112,7 @@ function DisputeCard({ dispute, onResolve }: { dispute: Dispute; onResolve?: () 
 
       {isOpen && onResolve && (
         <View style={styles.actions}>
-          <Pressable style={styles.resolveBtn} onPress={onResolve}>
+          <Pressable accessibilityRole="button" style={styles.resolveBtn} onPress={onResolve}>
             <CheckCircle size={16} color={colors.white} />
             <Text style={[text.bodyMd, { color: colors.white }]}>Résoudre</Text>
           </Pressable>
@@ -140,5 +142,5 @@ const styles = StyleSheet.create({
   reporterRow: { alignSelf: 'flex-start', backgroundColor: '#F8E2DA', borderRadius: radii.sm, paddingHorizontal: spacing.sm, paddingVertical: 4 },
   reasonBox: { backgroundColor: colors.creme, borderRadius: radii.sm, padding: spacing.md, gap: 4 },
   actions: { flexDirection: 'row', gap: spacing.md },
-  resolveBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, height: 44, borderRadius: radii.md, backgroundColor: colors.vert },
+  resolveBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, height: 44, borderRadius: radii.md, backgroundColor: colors.vertDark },
 });

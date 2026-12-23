@@ -75,7 +75,7 @@ export function DocumentActions({ doc, onEmailed }: { doc: SevigoDocument; onEma
         <View style={styles.paperRow}>
           <Text style={[text.label, { color: colors.textMuted }]}>{tr('PAPIER THERMIQUE')}</Text>
           {([32, 48] as PaperCols[]).map(c => (
-            <Pressable key={c} style={[styles.chip, cols === c && styles.chipOn]} onPress={() => setCols(c)}>
+            <Pressable accessibilityRole="button" key={c} style={[styles.chip, cols === c && styles.chipOn]} onPress={() => setCols(c)}>
               <Text style={[text.label, { color: cols === c ? colors.white : colors.encre }]}>{c === 32 ? tr('58 mm') : tr('80 mm')}</Text>
             </Pressable>
           ))}
@@ -86,20 +86,20 @@ export function DocumentActions({ doc, onEmailed }: { doc: SevigoDocument; onEma
         <View style={styles.emailRow}>
           <TextInput style={styles.input} value={email} onChangeText={setEmail} placeholder={tr('E-mail du client')} placeholderTextColor={colors.textMuted}
             keyboardType="email-address" autoCapitalize="none" autoCorrect={false} />
-          <Pressable style={styles.sendBtn} onPress={sendEmail}><Text style={[text.small, { color: colors.white }]}>{tr('Envoyer')}</Text></Pressable>
+          <Pressable accessibilityRole="button" style={styles.sendBtn} onPress={sendEmail}><Text style={[text.small, { color: colors.white }]}>{tr('Envoyer')}</Text></Pressable>
         </View>
       )}
 
-      {!!msg && <Text style={[text.small, { color: msg.ok ? colors.vert : colors.terre, textAlign: 'center' }]}>{msg.t}</Text>}
+      {!!msg && <Text style={[text.small, { color: msg.ok ? colors.vertDark : colors.terreDark, textAlign: 'center' }]}>{msg.t}</Text>}
     </View>
   );
 }
 
 function Btn({ icon, label, onPress, primary, busy }: { icon: React.ReactNode; label: string; onPress: () => void; primary?: boolean; busy?: boolean }) {
   return (
-    <Pressable style={[styles.btn, primary && styles.btnPrimary]} onPress={onPress} disabled={busy}>
+    <Pressable accessibilityRole="button" style={[styles.btn, primary && styles.btnPrimary]} onPress={onPress} disabled={busy}>
       {busy ? <ActivityIndicator size="small" color={colors.vert} /> : icon}
-      <Text style={[text.small, { color: primary ? colors.vert : colors.encre }]}>{label}</Text>
+      <Text style={[text.small, { color: primary ? colors.vertDark : colors.encre }]}>{label}</Text>
     </Pressable>
   );
 }
@@ -110,9 +110,9 @@ const styles = StyleSheet.create({
   btn: { flexGrow: 1, flexBasis: '45%', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 44, borderRadius: radii.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.white, paddingHorizontal: spacing.sm },
   btnPrimary: { flexBasis: '100%', borderColor: colors.vert, backgroundColor: '#F2FBF6' },
   paperRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm },
-  chip: { paddingHorizontal: spacing.md, height: 30, borderRadius: radii.pill, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.white, justifyContent: 'center' },
+  chip: { paddingHorizontal: spacing.md, height: 40, borderRadius: radii.pill, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.white, justifyContent: 'center' },
   chipOn: { backgroundColor: colors.encre, borderColor: colors.encre },
   emailRow: { flexDirection: 'row', gap: spacing.sm },
   input: { flex: 1, height: 44, borderRadius: radii.md, borderWidth: 1.5, borderColor: colors.border, backgroundColor: colors.white, paddingHorizontal: spacing.md, fontSize: 15, color: colors.encre },
-  sendBtn: { height: 44, paddingHorizontal: spacing.lg, borderRadius: radii.md, backgroundColor: colors.vert, alignItems: 'center', justifyContent: 'center' },
+  sendBtn: { height: 44, paddingHorizontal: spacing.lg, borderRadius: radii.md, backgroundColor: colors.vertDark, alignItems: 'center', justifyContent: 'center' },
 });

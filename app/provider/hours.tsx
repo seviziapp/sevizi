@@ -1,9 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, Pressable, TextInput, ActivityIndicator, Switch } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, Pressable, TextInput, ActivityIndicator } from 'react-native';
+import { Toggle } from '../../src/components/Toggle';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { ArrowLeft } from 'lucide-react-native';
 import { colors, text, radii, spacing } from '../../src/theme/tokens';
+import { useLayout } from '../../src/theme/responsive';
 import { Button } from '../../src/components/Button';
 import { fetchMyAvailability, saveMyAvailability } from '../../src/lib/api';
 
@@ -13,6 +15,7 @@ const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Sa
 type DayRow = { enabled: boolean; startTime: string; endTime: string };
 
 export default function ProviderHours() {
+  const { inset } = useLayout('form');
   const router = useRouter();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -53,35 +56,31 @@ export default function ProviderHours() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      <View style={styles.header}>
-        <Pressable style={styles.back} onPress={() => router.back()}>
+      <View style={[styles.header, inset]}>
+        <Pressable accessibilityRole="button" accessibilityLabel={tr('Retour')} style={styles.back} onPress={() => router.back()}>
           <ArrowLeft size={22} color={colors.encre} />
         </Pressable>
         <Text style={[text.h2, { color: colors.encre }]}>{tr('Mes horaires')}</Text>
-        <View style={{ width: 40 }} />
+        <View style={{ width: 44 }} />
       </View>
 
       {loading ? (
         <ActivityIndicator color={colors.vert} style={{ marginTop: 60 }} />
       ) : (
-        <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+        <ScrollView contentContainerStyle={[styles.scroll, inset]} showsVerticalScrollIndicator={false}>
           <Text style={[text.small, { color: colors.textMuted }]}>
             {tr("Activez les jours où vous acceptez des rendez-vous et indiquez vos heures d'ouverture.")}</Text>
           {DAYS.map((day, i) => (
             <View key={day} style={styles.dayCard}>
               <View style={styles.dayHead}>
                 <Text style={[text.bodyMd, { color: colors.encre }]}>{day}</Text>
-                <Switch
-                  value={rows[i].enabled}
-                  onValueChange={v => updateRow(i, { enabled: v })}
-                  trackColor={{ false: colors.border, true: colors.vert }}
-                  thumbColor={colors.white}
-                />
+                <Toggle label={day} value={rows[i].enabled} onChange={v => updateRow(i, { enabled: v })} />
               </View>
               {rows[i].enabled && (
                 <View style={styles.timeRow}>
                   <TextInput
                     style={styles.timeInput}
+                    accessibilityLabel={tr('{day} : ouverture', { day })}
                     value={rows[i].startTime}
                     onChangeText={v => updateRow(i, { startTime: v })}
                     placeholder="09:00"
@@ -89,6 +88,7 @@ export default function ProviderHours() {
                   <Text style={[text.body, { color: colors.textMuted }]}>{tr('à')}</Text>
                   <TextInput
                     style={styles.timeInput}
+                    accessibilityLabel={tr('{day} : fermeture', { day })}
                     value={rows[i].endTime}
                     onChangeText={v => updateRow(i, { endTime: v })}
                     placeholder="18:00"
@@ -98,7 +98,7 @@ export default function ProviderHours() {
             </View>
           ))}
           {message && (
-            <Text style={[text.small, { color: message.error ? colors.terre : colors.vertDark, textAlign: 'center' }]}>
+            <Text style={[text.small, { color: message.error ? colors.terreDark : colors.vertDark, textAlign: 'center' }]}>
               {message.text}
             </Text>
           )}
@@ -112,7 +112,7 @@ export default function ProviderHours() {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.creme },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
-  back: { width: 40, height: 40, borderRadius: radii.md, backgroundColor: colors.white, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
+  back: { width: 44, height: 44, borderRadius: radii.md, backgroundColor: colors.white, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
   scroll: { padding: spacing.xl, gap: spacing.md, paddingBottom: spacing.xxxl },
   dayCard: { backgroundColor: colors.white, borderRadius: radii.md, padding: spacing.lg, borderWidth: 1, borderColor: colors.border, gap: spacing.md },
   dayHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },

@@ -25,6 +25,8 @@ export const EN: Record<string, string> = {
   'Adresse e-mail': 'Email address',
   'Mot de passe': 'Password',
   'Mot de passe oublié ?': 'Forgot password?',
+  'Afficher le mot de passe': 'Show the password',
+  'Masquer le mot de passe': 'Hide the password',
   "J'accepte les": 'I accept the',
   "conditions d'utilisation": 'terms of use',
   'et la': 'and the',

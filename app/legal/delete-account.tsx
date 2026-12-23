@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { ArrowLeft, Trash2, LogIn, Check, X } from 'lucide-react-native';
 import { colors, text, radii, spacing, shadow } from '../../src/theme/tokens';
+import { useLayout } from '../../src/theme/responsive';
 import { Button } from '../../src/components/Button';
 import { supabase } from '../../src/lib/supabase';
 import { alert } from '../../src/lib/alert';
@@ -20,6 +21,7 @@ function Row({ ok, children }: { ok: boolean; children: React.ReactNode }) {
 }
 
 export default function DeleteAccount() {
+  const { inset } = useLayout('read');
   const router = useRouter();
   const [checking, setChecking] = useState(true);
   const [email, setEmail] = useState<string | null>(null);
@@ -59,16 +61,16 @@ export default function DeleteAccount() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
-      <View style={styles.header}>
-        <Pressable style={styles.back} onPress={() => router.back()}>
+      <View style={[styles.header, inset]}>
+        <Pressable accessibilityRole="button" accessibilityLabel={tr('Retour')} style={styles.back} onPress={() => router.back()}>
           <ArrowLeft size={22} color={colors.encre} />
         </Pressable>
         <Text style={[text.h2, { color: colors.encre }]}>{tr('Supprimer mon compte')}</Text>
-        <View style={{ width: 40 }} />
+        <View style={{ width: 44 }} />
       </View>
 
-      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-        <Text style={[text.label, { color: colors.textMuted }]}>{tr('SÈVIZI — DERNIÈRE MISE À JOUR : JUILLET 2026')}</Text>
+      <ScrollView contentContainerStyle={[styles.scroll, inset]} showsVerticalScrollIndicator={false}>
+        <Text style={[text.caption, { color: colors.textMuted }]}>{tr('SÈVIZI — DERNIÈRE MISE À JOUR : JUILLET 2026')}</Text>
 
         <Text style={[text.body, { color: colors.encre }]}>
           {tr("Vous pouvez demander la suppression définitive de votre compte Sèvizi et des données associées à tout moment, directement depuis cette page ou depuis l'application (Profil → Sécurité & confiance).")}</Text>
@@ -122,7 +124,7 @@ export default function DeleteAccount() {
             />
             <Text style={[text.small, { color: colors.textMuted, textAlign: 'center' }]}>
               {tr('Vous ne pouvez pas vous connecter ? Écrivez à')}{' '}
-              <Text style={{ color: colors.vert }}>{tr('support@sevizi.app')}</Text> {tr("avec l'adresse e-mail de votre compte pour demander la suppression.")}</Text>
+              <Text style={{ color: colors.vertDark }}>{tr('support@sevizi.app')}</Text> {tr("avec l'adresse e-mail de votre compte pour demander la suppression.")}</Text>
           </View>
         )}
       </ScrollView>
@@ -133,7 +135,7 @@ export default function DeleteAccount() {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.creme },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
-  back: { width: 40, height: 40, borderRadius: radii.md, backgroundColor: colors.white, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
+  back: { width: 44, height: 44, borderRadius: radii.md, backgroundColor: colors.white, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
   scroll: { padding: spacing.xl, gap: spacing.lg, paddingBottom: spacing.xxxl },
   card: { backgroundColor: colors.white, borderRadius: radii.lg, padding: spacing.lg, borderWidth: 1, borderColor: colors.border, gap: spacing.sm },
   row: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },

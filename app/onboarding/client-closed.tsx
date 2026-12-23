@@ -7,6 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { CalendarClock, Wrench, CheckCircle2 } from 'lucide-react-native';
 import { colors, text, radii, spacing } from '../../src/theme/tokens';
+import { useLayout } from '../../src/theme/responsive';
 import { Logo } from '../../src/components/Logo';
 import { Button } from '../../src/components/Button';
 import { alert } from '../../src/lib/alert';
@@ -14,6 +15,7 @@ import { fetchClientAccessStatus, formatOpeningDate, joinClientWaitlist } from '
 
 import { tr } from '../../src/i18n';
 export default function ClientClosedScreen() {
+  const { inset } = useLayout('form');
   const router = useRouter();
   const [opensAt, setOpensAt] = useState<string | null>(null);
   const [phone, setPhone] = useState('');
@@ -37,7 +39,7 @@ export default function ClientClosedScreen() {
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
-        <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerStyle={[styles.container, inset]} keyboardShouldPersistTaps="handled">
           <Logo size={48} />
 
           <View style={styles.badge}>
@@ -70,9 +72,9 @@ export default function ClientClosedScreen() {
             </View>
           )}
 
-          <Pressable style={styles.providerLink} onPress={() => router.replace('/onboarding/role' as any)}>
+          <Pressable accessibilityRole="button" style={styles.providerLink} onPress={() => router.replace('/onboarding/role' as any)}>
             <Wrench size={16} color={colors.vert} />
-            <Text style={[text.bodyMd, { color: colors.vert }]}>{tr("Je suis prestataire : m'inscrire maintenant")}</Text>
+            <Text style={[text.bodyMd, { color: colors.vertDark }]}>{tr("Je suis prestataire : m'inscrire maintenant")}</Text>
           </Pressable>
         </ScrollView>
       </KeyboardAvoidingView>

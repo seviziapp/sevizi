@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { ArrowLeft, Star, MessageSquare } from 'lucide-react-native';
 import { colors, text, radii, spacing, shadow } from '../../src/theme/tokens';
+import { useLayout } from '../../src/theme/responsive';
 import { supabase } from '../../src/lib/supabase';
 
 import { tr, locale } from '../../src/i18n';
@@ -16,6 +17,7 @@ type MyReview = {
 };
 
 export default function MyReviews() {
+  const { inset } = useLayout('form');
   const router = useRouter();
   const [reviews, setReviews] = useState<MyReview[]>([]);
   const [loading, setLoading] = useState(true);
@@ -51,24 +53,24 @@ export default function MyReviews() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      <View style={styles.header}>
-        <Pressable style={[styles.back, shadow.sm]} onPress={() => router.back()}>
+      <View style={[styles.header, inset]}>
+        <Pressable accessibilityRole="button" accessibilityLabel={tr('Retour')} style={[styles.back, shadow.sm]} onPress={() => router.back()}>
           <ArrowLeft size={22} color={colors.encre} />
         </Pressable>
         <Text style={[text.h2, { color: colors.encre }]}>{tr('Mes avis laissés')}</Text>
-        <View style={{ width: 40 }} />
+        <View style={{ width: 44 }} />
       </View>
 
       {loading ? (
         <ActivityIndicator color={colors.vert} style={{ marginTop: 60 }} />
       ) : reviews.length === 0 ? (
-        <View style={styles.empty}>
+        <View style={[styles.empty, inset]}>
           <MessageSquare size={48} color={colors.border} />
           <Text style={[text.body, { color: colors.textMuted, textAlign: 'center' }]}>
             {tr("Vous n'avez encore laissé aucun avis.")}{'\n'}{tr('Après chaque mission, vous pouvez évaluer votre prestataire.')}</Text>
         </View>
       ) : (
-        <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+        <ScrollView contentContainerStyle={[styles.scroll, inset]} showsVerticalScrollIndicator={false}>
           {reviews.map(r => (
             <View key={r.id} style={styles.card}>
               <View style={styles.cardHead}>
@@ -101,7 +103,7 @@ export default function MyReviews() {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.creme },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
-  back: { width: 40, height: 40, borderRadius: radii.md, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' },
+  back: { width: 44, height: 44, borderRadius: radii.md, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' },
   empty: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.lg, paddingHorizontal: spacing.xl * 2 },
   scroll: { padding: spacing.xl, gap: spacing.md, paddingBottom: spacing.xxxl },
   card: { backgroundColor: colors.white, borderRadius: radii.xl, padding: spacing.lg, borderWidth: 1, borderColor: 'rgba(6,41,31,0.05)', ...shadow.sm },

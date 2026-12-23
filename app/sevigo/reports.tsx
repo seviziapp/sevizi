@@ -8,6 +8,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { ArrowLeft, Lock, TrendingUp, Clock, AlertTriangle, Banknote, Smartphone, Package } from 'lucide-react-native';
 import { colors, text, radii, spacing, shadow } from '../../src/theme/tokens';
+import { useLayout, Grid } from '../../src/theme/responsive';
 import { Button } from '../../src/components/Button';
 import { fetchReport, SevigoReport } from '../../src/lib/sevigo/reports';
 import { reportError } from '../../src/lib/reportError';
@@ -18,6 +19,7 @@ const money = (n: number) => `${n.toLocaleString(locale())} F`;
 const PERIODS = [{ days: 7, get label() { return tr('7 jours'); } }, { days: 30, get label() { return tr('30 jours'); } }, { days: 90, get label() { return tr('90 jours'); } }];
 
 export default function ReportsScreen() {
+  const { inset } = useLayout('list');
   const router = useRouter();
   const [days, setDays] = useState(30);
   const [report, setReport] = useState<SevigoReport | null>(null);
@@ -36,14 +38,14 @@ export default function ReportsScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      <View style={styles.header}>
-        <Pressable style={[styles.iconBtn, shadow.sm]} onPress={() => sevigoBack(router)}><ArrowLeft size={22} color={colors.encre} /></Pressable>
+      <View style={[styles.header, inset]}>
+        <Pressable accessibilityRole="button" accessibilityLabel={tr('Retour')} style={[styles.iconBtn, shadow.sm]} onPress={() => sevigoBack(router)}><ArrowLeft size={22} color={colors.encre} /></Pressable>
         <Text style={[text.h2, { color: colors.encre }]}>{tr('Rapports')}</Text>
-        <View style={{ width: 40 }} />
+        <View style={{ width: 44 }} />
       </View>
 
       {state === 'locked' ? (
-        <View style={styles.center}>
+        <View style={[styles.center, inset]}>
           <View style={styles.lockIcon}><Lock size={28} color={colors.vert} /></View>
           <Text style={[text.h3, { color: colors.encre, textAlign: 'center' }]}>{tr('Réservé aux formules payantes')}</Text>
           <Text style={[text.small, { color: colors.textMuted, textAlign: 'center', marginVertical: spacing.sm }]}>
@@ -51,10 +53,10 @@ export default function ReportsScreen() {
           <Button label={tr('Voir les formules')} onPress={() => router.push('/sevigo/plan')} />
         </View>
       ) : (
-        <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+        <ScrollView contentContainerStyle={[styles.scroll, inset]} showsVerticalScrollIndicator={false}>
           <View style={styles.periodRow}>
             {PERIODS.map(p => (
-              <Pressable key={p.days} style={[styles.period, days === p.days && styles.periodOn]} onPress={() => setDays(p.days)}>
+              <Pressable accessibilityRole="button" key={p.days} style={[styles.period, days === p.days && styles.periodOn]} onPress={() => setDays(p.days)}>
                 <Text style={[text.small, { color: days === p.days ? colors.white : colors.encre }]}>{p.label}</Text>
               </Pressable>
             ))}
@@ -73,6 +75,7 @@ export default function ReportsScreen() {
                   <Kpi icon={<AlertTriangle size={16} color={report.invoices.overdue_count ? colors.terre : colors.textMuted} />} value={String(report.invoices.overdue_count)} label={tr('En retard')} sub={tr('à relancer')} />
                 </View>
 
+                <Grid min={380} max={2}>
                 <Card title={tr('Facturé et encaissé par jour')}>
                   <Bars data={report.invoices.series.map(s => ({ day: s.day, a: s.invoiced, b: s.paid }))} aColor={colors.border} bColor={colors.vert} />
                   <Legend items={[[tr('Facturé'), colors.border], [tr('Encaissé'), colors.vert]]} />
@@ -83,6 +86,7 @@ export default function ReportsScreen() {
                     <Rank key={i} i={i + 1} name={c.name} right={money(c.total)} sub={tr('{count} facture{s1}', { count: c.count, s1: c.count > 1 ? 's' : '' })} />
                   ))}
                 </Card>
+                </Grid>
 
                 {report.pos && (
                   <>
@@ -94,6 +98,7 @@ export default function ReportsScreen() {
                       <Kpi icon={<Smartphone size={16} color={colors.vert} />} value={money(report.pos.mobile_total)} label={tr('Mobile money')} sub="" />
                     </View>
 
+                    <Grid min={380} max={2}>
                     <Card title={tr('Ventes par jour')}>
                       <Bars data={report.pos.series.map(s => ({ day: s.day, a: s.total, b: 0 }))} aColor={colors.vert} bColor={colors.vert} />
                     </Card>
@@ -107,7 +112,7 @@ export default function ReportsScreen() {
                     {(report.pos.low_stock_count > 0 || report.pos.voided_count > 0) && (
                       <Card title={tr('À surveiller')}>
                         {report.pos.low_stock_count > 0 && (
-                          <Pressable style={styles.watch} onPress={() => router.push('/sevigo/products' as any)}>
+                          <Pressable accessibilityRole="button" style={styles.watch} onPress={() => router.push('/sevigo/products' as any)}>
                             <Package size={16} color={colors.terre} />
                             <Text style={[text.small, { color: colors.encre, flex: 1 }]}>{report.pos.low_stock_count} {tr('produit')}{report.pos.low_stock_count > 1 ? 's' : ''} {tr('en stock bas ou épuisé')}{report.pos.low_stock_count > 1 ? 's' : ''}</Text>
                           </Pressable>
@@ -120,6 +125,7 @@ export default function ReportsScreen() {
                         )}
                       </Card>
                     )}
+                    </Grid>
                   </>
                 )}
               </>
@@ -134,20 +140,20 @@ function Kpi({ icon, value, label, sub }: { icon: React.ReactNode; value: string
   return (
     <View style={[styles.kpi, shadow.card]}>
       {icon}
-      <Text style={[text.data, { color: colors.encre, fontSize: 17, marginTop: spacing.xs }]} numberOfLines={1} adjustsFontSizeToFit>{value}</Text>
+      <Text style={[text.data, { color: colors.encre, fontSize: 17, lineHeight: 23, marginTop: spacing.xs }]} numberOfLines={1} adjustsFontSizeToFit>{value}</Text>
       <Text style={[text.label, { color: colors.textMuted }]}>{label.toUpperCase()}</Text>
       {!!sub && <Text style={[text.label, { color: colors.textMuted, opacity: 0.8 }]}>{sub}</Text>}
     </View>
   );
 }
-function Card({ title, children }: { title: string; children: React.ReactNode }) {
-  return <View style={[styles.card, shadow.card]}><Text style={[text.bodyMd, { color: colors.encre, marginBottom: spacing.sm }]}>{title}</Text>{children}</View>;
+function Card({ title, children, style }: { title: string; children: React.ReactNode; style?: any }) {
+  return <View style={[styles.card, shadow.card, style]}><Text style={[text.bodyMd, { color: colors.encre, marginBottom: spacing.sm }]}>{title}</Text>{children}</View>;
 }
 function Empty() { return <Text style={[text.small, { color: colors.textMuted }]}>{tr('Rien sur cette période.')}</Text>; }
 function Rank({ i, name, right, sub }: { i: number; name: string; right: string; sub: string }) {
   return (
     <View style={styles.rank}>
-      <Text style={[text.bodyMd, { color: colors.vert, width: 22 }]}>{i}</Text>
+      <Text style={[text.bodyMd, { color: colors.vertDark, width: 22 }]}>{i}</Text>
       <View style={{ flex: 1 }}>
         <Text style={[text.small, { color: colors.encre }]} numberOfLines={1}>{name}</Text>
         <Text style={[text.label, { color: colors.textMuted }]}>{sub}</Text>
@@ -194,15 +200,15 @@ function Bars({ data, aColor, bColor }: { data: { day: string; a: number; b: num
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.creme },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
-  iconBtn: { width: 40, height: 40, borderRadius: radii.md, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' },
+  iconBtn: { width: 44, height: 44, borderRadius: radii.md, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' },
   scroll: { padding: spacing.xl, paddingTop: 0, gap: spacing.md, paddingBottom: spacing.xxxl },
   center: { flex: 1, justifyContent: 'center', paddingHorizontal: spacing.xl },
   lockIcon: { width: 64, height: 64, borderRadius: radii.xl, backgroundColor: '#F2FBF6', alignItems: 'center', justifyContent: 'center', alignSelf: 'center', marginBottom: spacing.lg },
   periodRow: { flexDirection: 'row', gap: spacing.sm },
-  period: { paddingHorizontal: spacing.lg, height: 36, borderRadius: radii.pill, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.white, justifyContent: 'center' },
+  period: { paddingHorizontal: spacing.lg, height: 40, borderRadius: radii.pill, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.white, justifyContent: 'center' },
   periodOn: { backgroundColor: colors.encre, borderColor: colors.encre },
   kpiGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
-  kpi: { width: '47%', flexGrow: 1, backgroundColor: colors.white, borderRadius: radii.lg, padding: spacing.md, borderWidth: 1, borderColor: colors.border },
+  kpi: { flexBasis: 130, flexGrow: 1, backgroundColor: colors.white, borderRadius: radii.lg, padding: spacing.md, borderWidth: 1, borderColor: colors.border },
   card: { backgroundColor: colors.white, borderRadius: radii.lg, padding: spacing.lg, borderWidth: 1, borderColor: colors.border },
   rank: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: 8, borderTopWidth: 1, borderTopColor: 'rgba(6,41,31,0.05)' },
   watch: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: 8 },

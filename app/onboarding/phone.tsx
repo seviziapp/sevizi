@@ -6,6 +6,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Phone, ArrowRight } from 'lucide-react-native';
 import { colors, text, radii, spacing } from '../../src/theme/tokens';
+import { fieldBox } from '../../src/theme/webStyles';
+import { useLayout } from '../../src/theme/responsive';
 import { Logo } from '../../src/components/Logo';
 import { Button } from '../../src/components/Button';
 
@@ -17,6 +19,7 @@ const COUNTRY_CODES = [
 ];
 
 export default function PhoneScreen() {
+  const { inset } = useLayout('form');
   const router = useRouter();
   const [phone, setPhone] = useState('');
   const [countryIdx, setCountryIdx] = useState(0);
@@ -36,7 +39,7 @@ export default function PhoneScreen() {
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
-        <View style={styles.container}>
+        <View style={[styles.container, inset]}>
           <Logo size={52} />
 
           <View style={{ marginTop: spacing.xxl }}>
@@ -45,9 +48,9 @@ export default function PhoneScreen() {
               {tr('Nous vous envoyons un code par SMS pour vérifier votre identité.')}</Text>
           </View>
 
-          <View style={styles.field}>
+          <View style={styles.field} {...fieldBox}>
             {/* Country selector */}
-            <Pressable
+            <Pressable accessibilityRole="button"
               style={styles.countryBtn}
               onPress={() => setCountryIdx((countryIdx + 1) % COUNTRY_CODES.length)}
             >
@@ -72,7 +75,7 @@ export default function PhoneScreen() {
 
           <Text style={[text.small, { color: colors.textMuted }]}>
             {tr('En continuant, vous acceptez nos')}{' '}
-            <Text style={{ color: colors.vert }}>{tr("Conditions d'utilisation")}</Text>.
+            <Text style={{ color: colors.vertDark }}>{tr("Conditions d'utilisation")}</Text>.
           </Text>
 
           <View style={{ flex: 1 }} />

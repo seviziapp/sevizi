@@ -12,6 +12,7 @@ import * as AuthSession from 'expo-auth-session';
 import { getQueryParams } from 'expo-auth-session/build/QueryParams';
 import { Mail, Lock, Eye, EyeOff, Check } from 'lucide-react-native';
 import { colors, text, radii, spacing } from '../../src/theme/tokens';
+import { useLayout } from '../../src/theme/responsive';
 import { LogoFull } from '../../src/components/Logo';
 import { SevigoLogoFull } from '../../src/components/SevigoLogo';
 import { isSevigoApp, isSevigoBrand } from '../../src/lib/brand';
@@ -22,6 +23,7 @@ import { supabase } from '../../src/lib/supabase';
 WebBrowser.maybeCompleteAuthSession();
 
 export default function Auth() {
+  const { inset } = useLayout('form');
   const router = useRouter();
   // ?mode=signup opens straight on "Créer un compte" (used by the Sèvi Go landing page).
   const { mode: modeParam } = useLocalSearchParams<{ mode?: string }>();
@@ -193,7 +195,7 @@ export default function Auth() {
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
-        <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerStyle={[styles.scroll, inset]} keyboardShouldPersistTaps="handled">
           <View style={{ alignItems: 'flex-end', marginBottom: spacing.sm }}><LanguageSwitch compact /></View>
           {/* Logo */}
           <StaggerIn index={0}>
@@ -215,7 +217,7 @@ export default function Auth() {
 
           {/* Google button */}
           <StaggerIn index={2}>
-          <Pressable style={styles.googleBtn} onPress={handleGoogle} disabled={loading}>
+          <Pressable accessibilityRole="button" style={styles.googleBtn} onPress={handleGoogle} disabled={loading}>
             <Text style={styles.googleG}>G</Text>
             <Text style={[text.bodyMd, { color: colors.encre }]}>
               {t('Continuer avec Google')}
@@ -257,35 +259,35 @@ export default function Auth() {
               onChangeText={setPassword}
               secureTextEntry={!showPw}
             />
-            <Pressable onPress={() => setShowPw(v => !v)}>
+            <Pressable accessibilityRole="button" accessibilityLabel={showPw ? t('Masquer le mot de passe') : t('Afficher le mot de passe')} style={{ width: 44, height: 44, marginRight: -12, alignItems: 'center', justifyContent: 'center' }} onPress={() => setShowPw(v => !v)}>
               {showPw ? <EyeOff size={18} color={colors.textMuted} /> : <Eye size={18} color={colors.textMuted} />}
             </Pressable>
           </View>
 
           {/* Forgot password — login only */}
           {mode === 'login' && (
-            <Pressable onPress={forgotPassword} disabled={loading} style={{ alignSelf: 'flex-end', marginBottom: spacing.md }} hitSlop={8}>
-              <Text style={[text.small, { color: colors.vert, fontWeight: '600' }]}>{t('Mot de passe oublié ?')}</Text>
+            <Pressable accessibilityRole="button" onPress={forgotPassword} disabled={loading} style={{ alignSelf: 'flex-end', minHeight: 40, justifyContent: 'center', marginBottom: spacing.xs }}>
+              <Text style={[text.small, { color: colors.vertDark, fontWeight: '600' }]}>{t('Mot de passe oublié ?')}</Text>
             </Pressable>
           )}
 
           {/* Terms & conditions — signup only */}
           {mode === 'signup' && (
-            <Pressable style={styles.tcRow} onPress={() => setAgreedTC(v => !v)}>
+            <Pressable accessibilityRole="button" style={styles.tcRow} onPress={() => setAgreedTC(v => !v)}>
               <View style={[styles.checkbox, agreedTC && styles.checkboxOn]}>
                 {agreedTC && <Check size={14} color={colors.white} strokeWidth={3} />}
               </View>
               <Text style={[text.small, { color: colors.textMuted, flex: 1 }]}>
                 {t("J'accepte les")}{' '}
                 <Text
-                  style={{ color: colors.vert }}
+                  style={{ color: colors.vertDark }}
                   onPress={(e: any) => { e.stopPropagation?.(); router.push('/legal/terms'); }}
                 >
                   {t("conditions d'utilisation")}
                 </Text>{' '}
                 {t('et la')}{' '}
                 <Text
-                  style={{ color: colors.vert }}
+                  style={{ color: colors.vertDark }}
                   onPress={(e: any) => { e.stopPropagation?.(); router.push('/legal/privacy'); }}
                 >
                   {t('politique de confidentialité')}
@@ -301,8 +303,8 @@ export default function Auth() {
           {!!info && <Text style={styles.infoText}>{info}</Text>}
           {!!error && <Text style={styles.errorText}>{error}</Text>}
           {!!pendingConfirmEmail && (
-            <Pressable onPress={resendConfirmation} disabled={resending} style={{ marginBottom: spacing.md }}>
-              <Text style={[text.small, { color: colors.vert, fontWeight: '600' }]}>
+            <Pressable accessibilityRole="button" onPress={resendConfirmation} disabled={resending} style={{ marginBottom: spacing.md }}>
+              <Text style={[text.small, { color: colors.vertDark, fontWeight: '600' }]}>
                 {resending ? t('Envoi…') : t("Renvoyer l'e-mail de confirmation")}
               </Text>
             </Pressable>
@@ -310,7 +312,7 @@ export default function Auth() {
 
           {/* Submit */}
           <StaggerIn index={4}>
-          <Pressable style={[styles.submitBtn, loading && { opacity: 0.6 }]} onPress={handleEmail} disabled={loading}>
+          <Pressable accessibilityRole="button" style={[styles.submitBtn, loading && { opacity: 0.6 }]} onPress={handleEmail} disabled={loading}>
             {loading
               ? <ActivityIndicator color={colors.creme} />
               : <Text style={[text.bodyMd, { color: colors.creme }]}>
@@ -322,11 +324,11 @@ export default function Auth() {
 
           {/* Toggle mode */}
           <StaggerIn index={5}>
-          <Pressable style={styles.toggleRow} onPress={() => { setMode(m => m === 'login' ? 'signup' : 'login'); setError(''); setInfo(''); setPendingConfirmEmail(''); }}>
+          <Pressable accessibilityRole="button" style={styles.toggleRow} onPress={() => { setMode(m => m === 'login' ? 'signup' : 'login'); setError(''); setInfo(''); setPendingConfirmEmail(''); }}>
             <Text style={[text.small, { color: colors.textMuted }]}>
               {mode === 'login' ? t('Pas encore de compte ?') + ' ' : t('Déjà un compte ?') + ' '}
             </Text>
-            <Text style={[text.small, { color: colors.vert, fontWeight: '600' }]}>
+            <Text style={[text.small, { color: colors.vertDark, fontWeight: '600' }]}>
               {mode === 'login' ? t("S'inscrire") : t('Se connecter')}
             </Text>
           </Pressable>
@@ -355,14 +357,14 @@ const styles = StyleSheet.create({
     backgroundColor: colors.white, paddingHorizontal: spacing.lg, marginBottom: spacing.md,
   },
   input: { flex: 1, color: colors.encre, fontSize: 16, fontFamily: 'HankenGrotesk_400Regular' },
-  errorText: { color: colors.terre, fontSize: 14, marginBottom: spacing.md },
+  errorText: { color: colors.terreDark, fontSize: 14, marginBottom: spacing.md },
   infoText: { color: colors.vertDark, fontSize: 14, marginBottom: spacing.md },
   tcRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.md },
   checkbox: { width: 22, height: 22, borderRadius: radii.sm, borderWidth: 1.5, borderColor: colors.border, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' },
-  checkboxOn: { backgroundColor: colors.vert, borderColor: colors.vert },
+  checkboxOn: { backgroundColor: colors.vertDark, borderColor: colors.vert },
   submitBtn: {
-    height: 52, borderRadius: radii.md, backgroundColor: colors.vert,
+    height: 52, borderRadius: radii.md, backgroundColor: colors.vertDark,
     alignItems: 'center', justifyContent: 'center', marginTop: spacing.sm, marginBottom: spacing.lg,
   },
-  toggleRow: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center' },
+  toggleRow: { minHeight: 44, flexDirection: 'row', justifyContent: 'center', alignItems: 'center' },
 });

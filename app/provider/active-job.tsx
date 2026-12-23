@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { ArrowLeft, MessageCircle, Navigation, CheckCircle, ChevronRight, Briefcase, AlertTriangle, ShieldAlert, Handshake, Car, MapPin, Wrench, Flag } from 'lucide-react-native';
 import { colors, text, radii, spacing, shadow } from '../../src/theme/tokens';
+import { useLayout } from '../../src/theme/responsive';
 import { fetchCurrentJob, updateJobStatus } from '../../src/lib/api';
 import type { Job, JobStatus } from '../../src/lib/types';
 import { reportError } from '../../src/lib/reportError';
@@ -19,6 +20,7 @@ const STEPS: { key: JobStatus; label: string; action: string; Icon: StepIcon }[]
 ];
 
 export default function ActiveJob() {
+  const { inset } = useLayout('form');
   const router = useRouter();
   const [job, setJob] = useState<Job | null>(null);
   const [loading, setLoading] = useState(true);
@@ -68,12 +70,12 @@ export default function ActiveJob() {
   if (!job) {
     return (
       <SafeAreaView style={styles.safe} edges={['top']}>
-        <View style={styles.emptyWrap}>
+        <View style={[styles.emptyWrap, inset]}>
           <Briefcase size={48} color={colors.border} />
           <Text style={[text.h3, { color: colors.encre, textAlign: 'center' }]}>{tr('Aucune mission active')}</Text>
           <Text style={[text.small, { color: colors.textMuted, textAlign: 'center' }]}>
             {tr('Envoyez des offres sur les demandes proches. Quand un client accepte, la mission apparaît ici.')}</Text>
-          <Pressable style={styles.emptyBtn} onPress={() => router.replace('/provider/requests')}>
+          <Pressable accessibilityRole="button" style={styles.emptyBtn} onPress={() => router.replace('/provider/requests')}>
             <Text style={[text.bodyMd, { color: colors.white }]}>{tr('Voir les demandes')}</Text>
           </Pressable>
         </View>
@@ -98,15 +100,15 @@ export default function ActiveJob() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      <View style={styles.header}>
-        <Pressable style={styles.back} onPress={() => router.back()}>
+      <View style={[styles.header, inset]}>
+        <Pressable accessibilityRole="button" accessibilityLabel={tr('Retour')} style={styles.back} onPress={() => router.back()}>
           <ArrowLeft size={22} color={colors.encre} />
         </Pressable>
         <Text style={[text.h2, { color: colors.encre }]}>{tr('Mission active')}</Text>
-        <View style={{ width: 40 }} />
+        <View style={{ width: 44 }} />
       </View>
 
-      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={[styles.scroll, inset]} showsVerticalScrollIndicator={false}>
         <View style={[styles.statusCard, isDone && styles.statusCardDone]}>
           <current.Icon size={34} color={isDone ? colors.creme : colors.vert} />
           <Text style={[text.h2, { color: isDone ? colors.creme : colors.encre }]}>{current.label}</Text>
@@ -124,13 +126,13 @@ export default function ActiveJob() {
             {!!description && <Text style={[text.small, { color: colors.textMuted }]}>{description}</Text>}
           </View>
           <View style={styles.contactBtns}>
-            <Pressable
+            <Pressable accessibilityRole="button" accessibilityLabel={tr('Envoyer un message')}
               style={styles.contactBtn}
               onPress={() => router.push({ pathname: '/shared/thread', params: { requestId: job?.requestId, otherName: clientName } })}
             >
               <MessageCircle size={18} color={colors.vert} />
             </Pressable>
-            <Pressable style={styles.contactBtn} onPress={navigate}>
+            <Pressable accessibilityRole="button" accessibilityLabel={tr('Itinéraire')} style={styles.contactBtn} onPress={navigate}>
               <Navigation size={18} color={colors.vert} />
             </Pressable>
           </View>
@@ -138,14 +140,14 @@ export default function ActiveJob() {
 
         <View style={styles.safetyBanner}>
           <ShieldAlert size={14} color={colors.vertDark} />
-          <Text style={[text.label, { color: colors.vertDark, flex: 1 }]}>
+          <Text style={[text.caption, { color: colors.vertDark, flex: 1 }]}>
             {tr('Restez sur Sèvizi : ne partagez pas votre numéro ou vos coordonnées personnelles avec le client.')}</Text>
         </View>
 
         {price > 0 && (
           <View style={styles.priceRow}>
             <Text style={[text.body, { color: colors.textMuted }]}>{tr('Montant convenu')}</Text>
-            <Text style={[text.data, { color: colors.encre, fontSize: 20 }]}>{price.toLocaleString(locale())} {tr('F')}</Text>
+            <Text style={[text.data, { color: colors.encre, fontSize: 20, lineHeight: 27 }]}>{price.toLocaleString(locale())} {tr('F')}</Text>
           </View>
         )}
 
@@ -178,7 +180,7 @@ export default function ActiveJob() {
         {!!error && <Text style={styles.errorText}>{error}</Text>}
 
         {!isDone ? (
-          <Pressable style={[styles.advanceBtn, advancing && { opacity: 0.6 }]} onPress={advance} disabled={advancing}>
+          <Pressable accessibilityRole="button" style={[styles.advanceBtn, advancing && { opacity: 0.6 }]} onPress={advance} disabled={advancing}>
             <Text style={[text.bodyMd, { color: colors.white }]}>{advancing ? tr('Mise à jour…') : current.action}</Text>
             <ChevronRight size={18} color={colors.white} />
           </Pressable>
@@ -189,16 +191,16 @@ export default function ActiveJob() {
               <Text style={[text.h3, { color: colors.encre }]}>{tr('Mission accomplie !')}</Text>
               <Text style={[text.small, { color: colors.textMuted }]}>{tr('Le client va vous évaluer sous peu.')}</Text>
             </View>
-            <Pressable style={styles.backHomeBtn} onPress={() => router.replace('/provider/dashboard')}>
-              <Text style={[text.bodyMd, { color: colors.vert }]}>{tr('Retour au tableau de bord')}</Text>
+            <Pressable accessibilityRole="button" style={styles.backHomeBtn} onPress={() => router.replace('/provider/dashboard')}>
+              <Text style={[text.bodyMd, { color: colors.vertDark }]}>{tr('Retour au tableau de bord')}</Text>
             </Pressable>
           </View>
         )}
 
         {/* Signal a problem → admin */}
-        <Pressable style={styles.reportBtn} onPress={() => router.push({ pathname: '/shared/report-problem', params: { jobId: job.id } })}>
+        <Pressable accessibilityRole="button" style={styles.reportBtn} onPress={() => router.push({ pathname: '/shared/report-problem', params: { jobId: job.id } })}>
           <AlertTriangle size={16} color={colors.terre} />
-          <Text style={[text.bodyMd, { color: colors.terre }]}>{tr('Signaler un problème')}</Text>
+          <Text style={[text.bodyMd, { color: colors.terreDark }]}>{tr('Signaler un problème')}</Text>
         </Pressable>
       </ScrollView>
     </SafeAreaView>
@@ -208,14 +210,14 @@ export default function ActiveJob() {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.creme },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
-  back: { width: 40, height: 40, borderRadius: radii.md, backgroundColor: colors.white, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
+  back: { width: 44, height: 44, borderRadius: radii.md, backgroundColor: colors.white, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
   scroll: { padding: spacing.xl, gap: spacing.xl, paddingBottom: spacing.xxxl },
   statusCard: { backgroundColor: colors.surface, borderRadius: radii.xl, padding: spacing.xl, alignItems: 'center', gap: spacing.sm },
-  statusCardDone: { backgroundColor: colors.vert },
+  statusCardDone: { backgroundColor: colors.vertDark },
   clientCard: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: colors.white, borderRadius: radii.lg, padding: spacing.lg, borderWidth: 1, borderColor: colors.border },
   clientAvatar: { width: 48, height: 48, borderRadius: radii.md, backgroundColor: colors.encre, alignItems: 'center', justifyContent: 'center' },
   contactBtns: { flexDirection: 'row', gap: spacing.sm },
-  contactBtn: { width: 40, height: 40, borderRadius: radii.md, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
+  contactBtn: { width: 44, height: 44, borderRadius: radii.md, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
   safetyBanner: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, backgroundColor: '#F2FBF6', borderRadius: radii.md, padding: spacing.md },
   priceRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: colors.white, borderRadius: radii.lg, padding: spacing.lg, borderWidth: 1, borderColor: colors.border },
   stepRow: { flexDirection: 'row', gap: spacing.md },
@@ -225,10 +227,10 @@ const styles = StyleSheet.create({
   dotActive: { backgroundColor: colors.encre, borderColor: colors.encre },
   line: { width: 2, flex: 1, backgroundColor: colors.border, marginVertical: 4 },
   lineDone: { backgroundColor: colors.vert },
-  advanceBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, backgroundColor: colors.vert, borderRadius: radii.lg, height: 56 },
-  errorText: { color: colors.terre, fontSize: 14, textAlign: 'center' },
+  advanceBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, backgroundColor: colors.vertDark, borderRadius: radii.lg, height: 56 },
+  errorText: { color: colors.terreDark, fontSize: 14, textAlign: 'center' },
   emptyWrap: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.md, padding: spacing.xxl },
-  emptyBtn: { backgroundColor: colors.vert, borderRadius: radii.md, height: 48, paddingHorizontal: spacing.xl, alignItems: 'center', justifyContent: 'center', marginTop: spacing.sm },
+  emptyBtn: { backgroundColor: colors.vertDark, borderRadius: radii.md, height: 48, paddingHorizontal: spacing.xl, alignItems: 'center', justifyContent: 'center', marginTop: spacing.sm },
   doneCard: { backgroundColor: colors.surface, borderRadius: radii.xl, padding: spacing.xl, alignItems: 'center', gap: spacing.sm },
   backHomeBtn: { height: 52, borderRadius: radii.md, borderWidth: 1, borderColor: colors.vert, alignItems: 'center', justifyContent: 'center' },
   reportBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, height: 48, borderRadius: radii.md, borderWidth: 1, borderColor: '#F8C6B6' },

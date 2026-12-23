@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { colors, text, spacing } from '../../src/theme/tokens';
+import { useLayout } from '../../src/theme/responsive';
 import { Logo } from '../../src/components/Logo';
 import { fetchProviderByUsername } from '../../src/lib/api';
 
@@ -15,6 +16,7 @@ import { tr } from '../../src/i18n';
 // handle an unauthenticated visitor gracefully (e.g. book-appointment shows
 // a clear "sign in" error only once they try to actually confirm).
 export default function BookingLink() {
+  const { inset } = useLayout('list');
   const router = useRouter();
   const { username } = useLocalSearchParams<{ username?: string }>();
   const [notFound, setNotFound] = useState(false);
@@ -33,7 +35,7 @@ export default function BookingLink() {
 
   return (
     <SafeAreaView style={styles.safe}>
-      <View style={styles.center}>
+      <View style={[styles.center, inset]}>
         {notFound ? (
           <>
             <Text style={[text.h3, { color: colors.encre, textAlign: 'center' }]}>{tr('Lien introuvable')}</Text>

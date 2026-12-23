@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { ArrowLeft, Activity, Wrench, Wallet, CalendarClock, Crown } from 'lucide-react-native';
 import { colors, text, radii, spacing, shadow } from '../../src/theme/tokens';
+import { useLayout, Grid } from '../../src/theme/responsive';
 import { fetchAdminActivity, fetchMyProfile } from '../../src/lib/api';
 import { timeAgo } from '../../src/lib/format';
 import type { AdminActivityItem, AdminActivityKind } from '../../src/lib/types';
@@ -30,6 +31,7 @@ const KIND_LABEL: Record<AdminActivityKind, string> = {
 };
 
 export default function AdminActivity() {
+  const { inset } = useLayout('list');
   const router = useRouter();
   const [items, setItems] = useState<AdminActivityItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -49,8 +51,8 @@ export default function AdminActivity() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      <View style={styles.header}>
-        <Pressable style={styles.back} onPress={() => router.back()}>
+      <View style={[styles.header, inset]}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Retour" style={styles.back} onPress={() => router.back()}>
           <ArrowLeft size={22} color={colors.encre} />
         </Pressable>
         <View style={{ flex: 1 }}>
@@ -62,12 +64,12 @@ export default function AdminActivity() {
       {loading ? (
         <ActivityIndicator color={colors.vert} style={{ marginTop: 60 }} />
       ) : (
-        <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+        <ScrollView contentContainerStyle={[styles.scroll, inset]} showsVerticalScrollIndicator={false}>
           {showMoney && (
             <View style={[styles.summaryCard, shadow.card]}>
               <Activity size={20} color={colors.vert} />
               <View style={{ flex: 1 }}>
-                <Text style={[text.data, { color: colors.encre, fontSize: 20 }]}>{totalSales.toLocaleString('fr-FR')} F</Text>
+                <Text style={[text.data, { color: colors.encre, fontSize: 20, lineHeight: 27 }]}>{totalSales.toLocaleString('fr-FR')} F</Text>
                 <Text style={[text.label, { color: colors.textMuted }]}>TOTAL DES {sales.length} DERNIÈRES VENTES</Text>
               </View>
             </View>
@@ -79,7 +81,7 @@ export default function AdminActivity() {
             </Text>
           )}
 
-          {items.map(item => {
+          <Grid>{items.map(item => {
             const Icon = KIND_ICON[item.kind];
             return (
               <View key={item.id} style={[styles.card, shadow.card]}>
@@ -94,7 +96,7 @@ export default function AdminActivity() {
                 <Text style={[text.small, { color: colors.textMuted }]}>{timeAgo(item.createdAt)}</Text>
               </View>
             );
-          })}
+          })}</Grid>
         </ScrollView>
       )}
     </SafeAreaView>
@@ -104,7 +106,7 @@ export default function AdminActivity() {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.creme },
   header: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
-  back: { width: 40, height: 40, borderRadius: radii.md, backgroundColor: colors.white, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
+  back: { width: 44, height: 44, borderRadius: radii.md, backgroundColor: colors.white, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
   scroll: { padding: spacing.xl, gap: spacing.md, paddingBottom: spacing.xxxl },
   summaryCard: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: colors.white, borderRadius: radii.lg, padding: spacing.lg, borderWidth: 1, borderColor: colors.border, marginBottom: spacing.sm },
   card: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: colors.white, borderRadius: radii.md, padding: spacing.lg, borderWidth: 1, borderColor: colors.border },

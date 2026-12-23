@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Search, Navigation, Wrench, Star, ShieldCheck, Crosshair } from 'lucide-react-native';
 import { colors, text, radii, spacing, shadow } from '../../src/theme/tokens';
+import { useLayout } from '../../src/theme/responsive';
 import { fetchNearbyProviders, resolveMyLocation, LOME } from '../../src/lib/api';
 import { getCurrentPosition } from '../../src/lib/geolocation';
 import { MarkersMap, type MapMarker } from '../../src/components/MarkersMap';
@@ -13,6 +14,7 @@ import { tr } from '../../src/i18n';
 type DistanceFilter = 'all' | 'near' | 'top';
 
 export default function MapScreen() {
+  const { isPhone } = useLayout();
   const router = useRouter();
   const [center, setCenter] = useState<GeoPoint>(LOME);
   const [providers, setProviders] = useState<Provider[]>([]);
@@ -74,7 +76,8 @@ export default function MapScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      {/* Map layer */}
+      {/* Phones: list in a sheet under the map. Wider: list on the left, map on the right. */}
+      <View style={[styles.body, !isPhone && styles.bodyWide]}>
       <View style={styles.mapLayer}>
         <MarkersMap center={center} markers={markers} fill />
 
@@ -90,7 +93,7 @@ export default function MapScreen() {
               onChangeText={setSearch}
             />
           </View>
-          <Pressable style={styles.filterBtn} onPress={recenter} disabled={locating}>
+          <Pressable accessibilityRole="button" accessibilityLabel={tr('Ma position')} style={styles.filterBtn} onPress={recenter} disabled={locating}>
             {locating ? <ActivityIndicator size="small" color={colors.vert} /> : <Crosshair size={18} color={colors.encre} />}
           </Pressable>
         </View>
@@ -100,22 +103,21 @@ export default function MapScreen() {
           {([
             { key: 'all', label: tr('Tous') },
             { key: 'near', label: tr('< 2 km') },
-            { key: 'top', label: '4★+' },
+            { key: 'top', label: tr('4 étoiles et +') },
           ] as { key: DistanceFilter; label: string }[]).map((f) => (
-            <Pressable
+            <Pressable accessibilityRole="button"
               key={f.key}
               style={[styles.fchip, distanceFilter === f.key && styles.fchipActive]}
               onPress={() => setDistanceFilter(f.key)}
             >
-              <Text style={[text.label, { color: distanceFilter === f.key ? colors.white : colors.encre }]}>{f.label}</Text>
+              <Text style={[text.small, { color: distanceFilter === f.key ? colors.white : colors.encre }]}>{f.label}</Text>
             </Pressable>
           ))}
         </View>
       </View>
 
-      {/* Bottom sheet */}
-      <View style={styles.sheet}>
-        <View style={styles.handle} />
+      <View style={[styles.sheet, !isPhone && styles.sidePanel]}>
+        {isPhone && <View style={styles.handle} />}
         <View style={styles.sheetHead}>
           <Text style={[text.h3, { color: colors.encre }]}>
             {loading ? tr('Recherche…') : tr('{length} prestataire{s1} autour', { length: filtered.length, s1: filtered.length > 1 ? 's' : '' })}
@@ -129,7 +131,7 @@ export default function MapScreen() {
         ) : (
           <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: spacing.md, paddingBottom: spacing.lg }}>
             {filtered.map((p, i) => (
-              <Pressable key={p.id} style={[styles.row, i === 0 && styles.rowActive]} onPress={() => router.push({ pathname: '/shared/provider-profile', params: { id: p.id } })}>
+              <Pressable accessibilityRole="button" key={p.id} style={[styles.row, isPhone && i === 0 && styles.rowActive]} onPress={() => router.push({ pathname: '/shared/provider-profile', params: { id: p.id } })}>
                 <View style={styles.iconWrap}><Wrench size={18} color={colors.vert} /></View>
                 <View style={{ flex: 1 }}>
                   <View style={styles.nameRow}>
@@ -148,19 +150,23 @@ export default function MapScreen() {
           </ScrollView>
         )}
       </View>
+      </View>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.surface },
+  body: { flex: 1 },
+  bodyWide: { flexDirection: 'row-reverse' },
   mapLayer: { flex: 1 },
+  sidePanel: { width: '40%', maxWidth: 400, maxHeight: '100%', borderTopLeftRadius: 0, borderTopRightRadius: 0, paddingTop: spacing.xl, borderRightWidth: 1, borderRightColor: colors.border },
   searchBar: { flexDirection: 'row', gap: spacing.sm, paddingHorizontal: spacing.lg, paddingTop: spacing.md },
   searchInput: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, backgroundColor: colors.white, borderRadius: radii.md, paddingHorizontal: spacing.lg, height: 48, ...shadow.card },
   searchField: { flex: 1, ...text.body, color: colors.encre },
   filterBtn: { width: 48, height: 48, borderRadius: radii.md, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center', ...shadow.card },
   filterChips: { flexDirection: 'row', gap: spacing.sm, paddingHorizontal: spacing.lg, paddingTop: spacing.md },
-  fchip: { paddingHorizontal: spacing.md, height: 32, borderRadius: radii.pill, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center', ...shadow.card },
+  fchip: { paddingHorizontal: spacing.lg, height: 40, borderRadius: radii.pill, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center', ...shadow.card },
   fchipActive: { backgroundColor: colors.encre },
   sheet: { backgroundColor: colors.white, borderTopLeftRadius: radii.xxl, borderTopRightRadius: radii.xxl, padding: spacing.lg, maxHeight: 340, ...shadow.lg },
   handle: { width: 40, height: 4, borderRadius: 2, backgroundColor: colors.border, alignSelf: 'center', marginBottom: spacing.md },
@@ -170,5 +176,5 @@ const styles = StyleSheet.create({
   iconWrap: { width: 40, height: 40, borderRadius: radii.md, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 },
-  navBtn: { width: 40, height: 40, borderRadius: radii.md, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
+  navBtn: { width: 44, height: 44, borderRadius: radii.md, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
 });

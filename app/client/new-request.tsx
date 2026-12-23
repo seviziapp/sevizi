@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { X, Camera, ArrowRight, User, Check } from 'lucide-react-native';
 import { colors, text, radii, spacing, shadow } from '../../src/theme/tokens';
+import { useLayout } from '../../src/theme/responsive';
 import { Button } from '../../src/components/Button';
 import { CATEGORIES, ServiceCategory } from '../../src/lib/types';
 import { createRequest, fetchMyProfile, uploadDocument, LOME } from '../../src/lib/api';
@@ -14,6 +15,7 @@ import { reportError } from '../../src/lib/reportError';
 
 import { tr } from '../../src/i18n';
 export default function NewRequest() {
+  const { inset } = useLayout('form');
   const router = useRouter();
   const { category: catParam, providerId, providerName, categories: extraCatsParam } = useLocalSearchParams<{
     category?: string; providerId?: string; providerName?: string; categories?: string;
@@ -91,15 +93,15 @@ export default function NewRequest() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
-      <View style={styles.header}>
-        <Pressable onPress={() => router.back()} style={[styles.close, shadow.sm]}>
+      <View style={[styles.header, inset]}>
+        <Pressable accessibilityRole="button" accessibilityLabel={tr('Fermer')} onPress={() => router.back()} style={[styles.close, shadow.sm]}>
           <X size={22} color={colors.encre} />
         </Pressable>
         <Text style={[text.h2, { color: colors.encre }]}>{tr('Nouvelle demande')}</Text>
-        <View style={{ width: 40 }} />
+        <View style={{ width: 44 }} />
       </View>
 
-      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={[styles.scroll, inset]} showsVerticalScrollIndicator={false}>
         {providerId && providerName ? (
           <View style={styles.providerBanner}>
             <User size={16} color={colors.vertDark} />
@@ -125,7 +127,7 @@ export default function NewRequest() {
             {availableCategories.map((c) => {
               const active = c.key === category;
               return (
-                <Pressable
+                <Pressable accessibilityRole="button"
                   key={c.key}
                   onPress={() => setCategory(c.key)}
                   style={[styles.chip, active && styles.chipActive]}
@@ -148,23 +150,23 @@ export default function NewRequest() {
         </Field>
 
         <View style={styles.attachRow}>
-          <Pressable style={[styles.attach, !!photo && styles.attachDone]} onPress={attachPhoto} disabled={uploadingPhoto}>
+          <Pressable accessibilityRole="button" style={[styles.attach, !!photo && styles.attachDone]} onPress={attachPhoto} disabled={uploadingPhoto}>
             {uploadingPhoto ? <ActivityIndicator size="small" color={colors.vert} />
               : photo ? <Check size={18} color={colors.vert} />
               : <Camera size={18} color={colors.textMuted} />}
-            <Text style={[text.small, { color: photo ? colors.vert : colors.textMuted }]}>{photo ? tr('Photo ajoutée') : tr('Photo')}</Text>
+            <Text style={[text.small, { color: photo ? colors.vertDark : colors.textMuted }]}>{photo ? tr('Photo ajoutée') : tr('Photo')}</Text>
           </Pressable>
-          <Pressable
+          <Pressable accessibilityRole="button"
             style={[styles.attach, urgent && styles.urgentActive]}
             onPress={() => setUrgent(!urgent)}
           >
-            <Text style={[text.small, { color: urgent ? colors.terre : colors.textMuted }]}>
+            <Text style={[text.small, { color: urgent ? colors.terreDark : colors.textMuted }]}>
               {tr('Urgent')}</Text>
           </Pressable>
         </View>
       </ScrollView>
 
-      <View style={styles.footer}>
+      <View style={[styles.footer, inset]}>
         {!!error && <Text style={styles.error}>{error}</Text>}
         <Button
           label={tr('Publier ma demande')}
@@ -220,5 +222,5 @@ const styles = StyleSheet.create({
   attachDone: { borderColor: colors.vert, backgroundColor: '#F2FBF6' },
   urgentActive: { borderColor: colors.terre, backgroundColor: '#F8E2DA' },
   footer: { padding: spacing.xl, borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: colors.creme, gap: spacing.sm },
-  error: { color: colors.terre, fontSize: 14, textAlign: 'center' },
+  error: { color: colors.terreDark, fontSize: 14, textAlign: 'center' },
 });

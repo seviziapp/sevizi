@@ -6,12 +6,14 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { ArrowLeft, ShieldCheck } from 'lucide-react-native';
 import { colors, text, radii, spacing } from '../../src/theme/tokens';
+import { useLayout } from '../../src/theme/responsive';
 import { Button } from '../../src/components/Button';
 
 import { tr } from '../../src/i18n';
 const CODE_LENGTH = 6;
 
 export default function OTPScreen() {
+  const { inset } = useLayout('form');
   const router = useRouter();
   const { phone } = useLocalSearchParams<{ phone?: string }>();
   const [digits, setDigits] = useState<string[]>(Array(CODE_LENGTH).fill(''));
@@ -52,8 +54,8 @@ export default function OTPScreen() {
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
-        <View style={styles.container}>
-          <Pressable style={styles.back} onPress={() => router.back()}>
+        <View style={[styles.container, inset]}>
+          <Pressable accessibilityRole="button" accessibilityLabel={tr('Retour')} style={styles.back} onPress={() => router.back()}>
             <ArrowLeft size={22} color={colors.encre} />
           </Pressable>
 
@@ -90,8 +92,8 @@ export default function OTPScreen() {
               {tr('Renvoyer dans')} <Text style={{ color: colors.encre }}>{countdown}{tr('s')}</Text>
             </Text>
           ) : (
-            <Pressable onPress={() => setCountdown(30)} style={{ alignSelf: 'center' }}>
-              <Text style={[text.small, { color: colors.vert }]}>{tr('Renvoyer le code')}</Text>
+            <Pressable accessibilityRole="button" onPress={() => setCountdown(30)} style={{ alignSelf: 'center' }}>
+              <Text style={[text.small, { color: colors.vertDark }]}>{tr('Renvoyer le code')}</Text>
             </Pressable>
           )}
 
@@ -106,7 +108,7 @@ export default function OTPScreen() {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.creme },
   container: { flex: 1, paddingHorizontal: spacing.xl, paddingTop: spacing.lg, paddingBottom: spacing.lg, gap: spacing.lg },
-  back: { width: 40, height: 40, borderRadius: radii.md, backgroundColor: colors.white, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center', alignSelf: 'flex-start' },
+  back: { width: 44, height: 44, borderRadius: radii.md, backgroundColor: colors.white, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center', alignSelf: 'flex-start' },
   iconWrap: { width: 64, height: 64, borderRadius: radii.lg, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center', marginTop: spacing.md },
   boxes: { flexDirection: 'row', gap: spacing.sm, justifyContent: 'center' },
   box: {

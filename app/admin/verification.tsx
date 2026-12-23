@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, ScrollView, Pressable, Platform, Linking } from
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Check, X, ShieldCheck, Clock, FileText } from 'lucide-react-native';
 import { colors, text, radii, spacing, shadow } from '../../src/theme/tokens';
+import { useLayout, Grid } from '../../src/theme/responsive';
 import { fetchVerificationQueue, approveVerification, rejectVerification, getVerificationDocUrl } from '../../src/lib/api';
 import { alert } from '../../src/lib/alert';
 import { CATEGORIES, type VerificationRequest } from '../../src/lib/types';
@@ -16,6 +17,7 @@ function timeAgo(iso: string) {
 }
 
 export default function Verification() {
+  const { inset } = useLayout('list');
   const [items, setItems] = useState<VerificationRequest[]>([]);
 
   useEffect(() => {
@@ -39,7 +41,7 @@ export default function Verification() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      <View style={styles.header}>
+      <View style={[styles.header, inset]}>
         <ShieldCheck size={24} color={colors.vert} />
         <Text style={[text.h2, { color: colors.encre }]}>Vérifications</Text>
         <View style={styles.countBadge}>
@@ -47,7 +49,7 @@ export default function Verification() {
         </View>
       </View>
 
-      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={[styles.scroll, inset]} showsVerticalScrollIndicator={false}>
         {pending.length === 0 && (
           <View style={styles.empty}>
             <ShieldCheck size={48} color={colors.border} />
@@ -60,9 +62,9 @@ export default function Verification() {
         {pending.length > 0 && (
           <>
             <Text style={[text.label, { color: colors.textMuted }]}>EN ATTENTE ({pending.length})</Text>
-            {pending.map(item => (
+            <Grid>{pending.map(item => (
               <VerifCard key={item.id} item={item} onApprove={() => approve(item.id)} onReject={() => reject(item.id)} />
-            ))}
+            ))}</Grid>
           </>
         )}
       </ScrollView>
@@ -134,15 +136,15 @@ function VerifCard({ item, onApprove, onReject, readonly }: {
       {/* Document links */}
       <View style={styles.docRow}>
         {item.idDocUrl && (
-          <Pressable style={styles.docChip} onPress={() => openDoc(item.idDocUrl)}>
+          <Pressable accessibilityRole="button" style={styles.docChip} onPress={() => openDoc(item.idDocUrl)}>
             <FileText size={14} color={colors.vert} />
-            <Text style={[text.label, { color: colors.vert }]}>Pièce d'identité</Text>
+            <Text style={[text.label, { color: colors.vertDark }]}>Pièce d'identité</Text>
           </Pressable>
         )}
         {item.tradeDocUrl && (
-          <Pressable style={styles.docChip} onPress={() => openDoc(item.tradeDocUrl)}>
+          <Pressable accessibilityRole="button" style={styles.docChip} onPress={() => openDoc(item.tradeDocUrl)}>
             <FileText size={14} color={colors.vert} />
-            <Text style={[text.label, { color: colors.vert }]}>Carte CFE / licence</Text>
+            <Text style={[text.label, { color: colors.vertDark }]}>Carte CFE / licence</Text>
           </Pressable>
         )}
         {!item.idDocUrl && !item.tradeDocUrl && (
@@ -152,11 +154,11 @@ function VerifCard({ item, onApprove, onReject, readonly }: {
 
       {!readonly && (
         <View style={styles.actions}>
-          <Pressable style={styles.rejectBtn} onPress={onReject}>
+          <Pressable accessibilityRole="button" style={styles.rejectBtn} onPress={onReject}>
             <X size={18} color={colors.terre} />
-            <Text style={[text.bodyMd, { color: colors.terre }]}>Rejeter</Text>
+            <Text style={[text.bodyMd, { color: colors.terreDark }]}>Rejeter</Text>
           </Pressable>
-          <Pressable style={styles.approveBtn} onPress={onApprove}>
+          <Pressable accessibilityRole="button" style={styles.approveBtn} onPress={onApprove}>
             <Check size={18} color={colors.white} />
             <Text style={[text.bodyMd, { color: colors.white }]}>Approuver</Text>
           </Pressable>
@@ -182,8 +184,8 @@ const styles = StyleSheet.create({
   holderBox: { backgroundColor: '#FFF8E6', borderRadius: radii.sm, padding: spacing.md, gap: 2 },
   infoBox: { backgroundColor: colors.surface, borderRadius: radii.sm, padding: spacing.md },
   docRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  docChip: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#F2FBF6', borderWidth: 1, borderColor: colors.vert, borderRadius: radii.pill, paddingHorizontal: spacing.md, paddingVertical: 6 },
+  docChip: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#F2FBF6', borderWidth: 1, borderColor: colors.vert, borderRadius: radii.pill, paddingHorizontal: spacing.md, minHeight: 40 },
   actions: { flexDirection: 'row', gap: spacing.md },
   rejectBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, height: 44, borderRadius: radii.md, borderWidth: 1, borderColor: colors.terre },
-  approveBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, height: 44, borderRadius: radii.md, backgroundColor: colors.vert },
+  approveBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, height: 44, borderRadius: radii.md, backgroundColor: colors.vertDark },
 });

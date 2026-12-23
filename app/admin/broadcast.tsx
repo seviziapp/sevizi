@@ -9,6 +9,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { ArrowLeft, Megaphone, Users, Briefcase, Globe, Send } from 'lucide-react-native';
 import { colors, text, radii, spacing, shadow } from '../../src/theme/tokens';
+import { useLayout } from '../../src/theme/responsive';
 import { Button } from '../../src/components/Button';
 import { alert } from '../../src/lib/alert';
 import { broadcastNotification, BroadcastAudience } from '../../src/lib/api';
@@ -20,6 +21,7 @@ const AUDIENCES: { key: BroadcastAudience; label: string; icon: typeof Users }[]
 ];
 
 export default function AdminBroadcast() {
+  const { inset } = useLayout('form');
   const router = useRouter();
   const [audience, setAudience] = useState<BroadcastAudience>('all');
   const [title, setTitle] = useState('');
@@ -56,15 +58,15 @@ export default function AdminBroadcast() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      <View style={styles.header}>
-        <Pressable style={[styles.back, shadow.sm]} onPress={() => router.back()}>
+      <View style={[styles.header, inset]}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Retour" style={[styles.back, shadow.sm]} onPress={() => router.back()}>
           <ArrowLeft size={22} color={colors.encre} />
         </Pressable>
         <Text style={[text.h2, { color: colors.encre }]}>Diffuser un message</Text>
-        <View style={{ width: 40 }} />
+        <View style={{ width: 44 }} />
       </View>
 
-      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={[styles.scroll, inset]} showsVerticalScrollIndicator={false}>
         <View style={styles.iconWrap}>
           <Megaphone size={28} color={colors.vert} />
         </View>
@@ -78,7 +80,7 @@ export default function AdminBroadcast() {
             const Icon = a.icon;
             const active = audience === a.key;
             return (
-              <Pressable
+              <Pressable accessibilityRole="button"
                 key={a.key}
                 style={[styles.audienceChip, active && styles.audienceChipActive]}
                 onPress={() => setAudience(a.key)}
@@ -130,22 +132,22 @@ export default function AdminBroadcast() {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.creme },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
-  back: { width: 40, height: 40, borderRadius: radii.md, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' },
+  back: { width: 44, height: 44, borderRadius: radii.md, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' },
   scroll: { padding: spacing.xl, paddingBottom: spacing.xxxl },
   iconWrap: {
     width: 64, height: 64, borderRadius: radii.xl, backgroundColor: '#F2FBF6',
     alignItems: 'center', justifyContent: 'center', alignSelf: 'center', marginBottom: spacing.md,
   },
-  audienceRow: { flexDirection: 'row', gap: spacing.sm },
+  audienceRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   audienceChip: {
-    flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6,
+    flexGrow: 1, flexBasis: 140, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6,
     height: 44, borderRadius: radii.md, borderWidth: 1.5, borderColor: colors.border, backgroundColor: colors.white,
   },
-  audienceChipActive: { backgroundColor: colors.vert, borderColor: colors.vert },
+  audienceChipActive: { backgroundColor: colors.vertDark, borderColor: colors.vert },
   input: {
     minHeight: 48, borderRadius: radii.md, borderWidth: 1.5, borderColor: colors.border,
     backgroundColor: colors.white, paddingHorizontal: spacing.md, paddingVertical: spacing.md, fontSize: 15, color: colors.encre,
   },
   textarea: { minHeight: 120, textAlignVertical: 'top' },
-  error: { color: colors.terre, fontSize: 14, marginTop: spacing.sm },
+  error: { color: colors.terreDark, fontSize: 14, marginTop: spacing.sm },
 });

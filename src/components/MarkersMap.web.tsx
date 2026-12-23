@@ -51,6 +51,14 @@ export function MarkersMap({ center, markers, height = 300, fill }: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Leaflet only notices window resizes, not its own box changing (rotation, side panel).
+  useEffect(() => {
+    if (typeof ResizeObserver === 'undefined' || !containerRef.current) return;
+    const ro = new ResizeObserver(() => mapRef.current?.invalidateSize());
+    ro.observe(containerRef.current);
+    return () => ro.disconnect();
+  }, []);
+
   // re-render markers when they change
   useEffect(() => { renderMarkers(); }, [markers]); // eslint-disable-line react-hooks/exhaustive-deps
 

@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { ArrowLeft, Wallet, Clock, Check, X } from 'lucide-react-native';
 import { colors, text, radii, spacing, shadow } from '../../src/theme/tokens';
+import { useLayout } from '../../src/theme/responsive';
 import { Button } from '../../src/components/Button';
 import { fetchSevigoWalletBalance, requestSevigoWithdrawal } from '../../src/lib/sevigo/api';
 import { fetchMyWithdrawalRequests } from '../../src/lib/api';
@@ -13,6 +14,7 @@ import { sevigoBack } from '../../src/lib/sevigo/nav';
 
 import { tr, locale } from '../../src/i18n';
 export default function SevigoWallet() {
+  const { inset } = useLayout('form');
   const router = useRouter();
   const [loading, setLoading] = useState(true);
   const [balance, setBalance] = useState(0);
@@ -52,19 +54,19 @@ export default function SevigoWallet() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      <View style={styles.header}>
-        <Pressable style={[styles.back, shadow.sm]} onPress={() => sevigoBack(router)}>
+      <View style={[styles.header, inset]}>
+        <Pressable accessibilityRole="button" accessibilityLabel={tr('Retour')} style={[styles.back, shadow.sm]} onPress={() => sevigoBack(router)}>
           <ArrowLeft size={22} color={colors.encre} />
         </Pressable>
         <Text style={[text.h2, { color: colors.encre }]}>{tr('Portefeuille')}</Text>
-        <View style={{ width: 40 }} />
+        <View style={{ width: 44 }} />
       </View>
 
       {loading ? (
         <ActivityIndicator color={colors.vert} style={{ marginTop: 60 }} />
       ) : (
         <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
-        <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+        <ScrollView contentContainerStyle={[styles.scroll, inset]} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
           <View style={[styles.balanceCard, shadow.card]}>
             <Wallet size={22} color={colors.vert} />
             <Text style={[text.label, { color: colors.textMuted }]}>{tr('SOLDE DISPONIBLE')}</Text>
@@ -83,10 +85,10 @@ export default function SevigoWallet() {
             <>
               <Text style={[text.label, { color: colors.textMuted }]}>{tr('MOYEN DE RETRAIT')}</Text>
               <View style={styles.methodRow}>
-                <Pressable style={[styles.methodBtn, method === 'flooz' && styles.methodBtnActive]} onPress={() => setMethod('flooz')}>
+                <Pressable accessibilityRole="button" style={[styles.methodBtn, method === 'flooz' && styles.methodBtnActive]} onPress={() => setMethod('flooz')}>
                   <Text style={[text.bodyMd, { color: method === 'flooz' ? colors.white : colors.encre }]}>{tr('Flooz')}</Text>
                 </Pressable>
-                <Pressable style={[styles.methodBtn, method === 'mixx' && styles.methodBtnActive]} onPress={() => setMethod('mixx')}>
+                <Pressable accessibilityRole="button" style={[styles.methodBtn, method === 'mixx' && styles.methodBtnActive]} onPress={() => setMethod('mixx')}>
                   <Text style={[text.bodyMd, { color: method === 'mixx' ? colors.white : colors.encre }]}>{tr('Mixx by Yas')}</Text>
                 </Pressable>
               </View>
@@ -140,7 +142,7 @@ export default function SevigoWallet() {
                       <Text style={[text.bodyMd, { color: colors.encre }]}>{r.amount.toLocaleString(locale())} {tr('F ·')} {r.method === 'flooz' ? tr('Flooz') : tr('Mixx')}</Text>
                       <Text style={[text.small, { color: colors.textMuted }]}>{r.phone}</Text>
                     </View>
-                    <Text style={[text.label, { color: r.status === 'sent' ? colors.vert : r.status === 'rejected' ? colors.terre : colors.soleil }]}>
+                    <Text style={[text.label, { color: r.status === 'sent' ? colors.vertDark : r.status === 'rejected' ? colors.terreDark : colors.soleilDark }]}>
                       {r.status === 'sent' ? tr('ENVOYÉ') : r.status === 'rejected' ? tr('REFUSÉ') : tr('EN ATTENTE')}
                     </Text>
                   </View>
@@ -158,7 +160,7 @@ export default function SevigoWallet() {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.creme },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
-  back: { width: 40, height: 40, borderRadius: radii.md, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' },
+  back: { width: 44, height: 44, borderRadius: radii.md, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' },
   scroll: { padding: spacing.xl, paddingBottom: spacing.xxxl },
   balanceCard: { alignItems: 'center', gap: 4, backgroundColor: colors.white, borderRadius: radii.xl, padding: spacing.xl, borderWidth: 1, borderColor: 'rgba(6,41,31,0.05)', marginBottom: spacing.xl },
   successBox: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: '#F2FBF6', borderRadius: radii.md, padding: spacing.lg },
@@ -170,7 +172,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg, height: 52, marginTop: spacing.sm,
     fontSize: 16, fontFamily: 'HankenGrotesk_400Regular', color: colors.encre, outlineStyle: 'none',
   } as any,
-  error: { color: colors.terre, fontSize: 14, marginTop: spacing.sm },
+  error: { color: colors.terreDark, fontSize: 14, marginTop: spacing.sm },
   reqCard: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: colors.white, borderRadius: radii.md, padding: spacing.lg, borderWidth: 1, borderColor: colors.border },
   reqIcon: { width: 36, height: 36, borderRadius: radii.md, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
 });

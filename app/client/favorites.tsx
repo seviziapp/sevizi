@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { ArrowLeft, Heart, RotateCcw } from 'lucide-react-native';
 import { colors, text, radii, spacing, shadow } from '../../src/theme/tokens';
+import { useLayout, Grid } from '../../src/theme/responsive';
 import { fetchFavorites } from '../../src/lib/api';
 import { ProviderCard } from '../../src/components/ProviderCard';
 import { CATEGORIES, type Provider } from '../../src/lib/types';
@@ -11,6 +12,7 @@ import { reportError } from '../../src/lib/reportError';
 
 import { tr } from '../../src/i18n';
 export default function Favorites() {
+  const { inset } = useLayout('list');
   const router = useRouter();
   const [favorites, setFavorites] = useState<Provider[]>([]);
 
@@ -20,15 +22,15 @@ export default function Favorites() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      <View style={styles.header}>
-        <Pressable style={[styles.back, shadow.sm]} onPress={() => router.back()}>
+      <View style={[styles.header, inset]}>
+        <Pressable accessibilityRole="button" accessibilityLabel={tr('Retour')} style={[styles.back, shadow.sm]} onPress={() => router.back()}>
           <ArrowLeft size={22} color={colors.encre} />
         </Pressable>
         <Text style={[text.h2, { color: colors.encre }]}>{tr('Mes favoris')}</Text>
-        <View style={{ width: 40 }} />
+        <View style={{ width: 44 }} />
       </View>
 
-      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={[styles.scroll, inset]} showsVerticalScrollIndicator={false}>
         {favorites.length === 0 && (
           <View style={styles.empty}>
             <Heart size={48} color={colors.border} />
@@ -36,7 +38,7 @@ export default function Favorites() {
               {tr("Vous n'avez pas encore de prestataires favoris.")}</Text>
           </View>
         )}
-        {favorites.map(p => (
+        <Grid>{favorites.map(p => (
           <View key={p.id} style={styles.cardWrap}>
             <ProviderCard
               provider={p}
@@ -45,7 +47,7 @@ export default function Favorites() {
               onFavoriteChange={(faved) => { if (!faved) setFavorites(fs => fs.filter(x => x.id !== p.id)); }}
             />
             {/* Rebook button */}
-            <Pressable
+            <Pressable accessibilityRole="button"
               style={styles.rebookBtn}
               onPress={() => router.push({
                 pathname: '/client/new-request',
@@ -58,10 +60,10 @@ export default function Favorites() {
               })}
             >
               <RotateCcw size={16} color={colors.vert} />
-              <Text style={[text.small, { color: colors.vert }]}>{tr('Recontacter')}</Text>
+              <Text style={[text.small, { color: colors.vertDark }]}>{tr('Recontacter')}</Text>
             </Pressable>
           </View>
-        ))}
+        ))}</Grid>
       </ScrollView>
     </SafeAreaView>
   );
@@ -70,7 +72,7 @@ export default function Favorites() {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.creme },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
-  back: { width: 40, height: 40, borderRadius: radii.md, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' },
+  back: { width: 44, height: 44, borderRadius: radii.md, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' },
   scroll: { padding: spacing.xl, gap: spacing.md, paddingBottom: spacing.xxxl },
   empty: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.md, paddingTop: spacing.xxxl },
   cardWrap: { gap: spacing.sm },

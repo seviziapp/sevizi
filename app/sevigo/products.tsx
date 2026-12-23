@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { ArrowLeft, Plus, Minus, Search, Package, AlertTriangle, Camera, X, Archive } from 'lucide-react-native';
 import { colors, text, radii, spacing, shadow } from '../../src/theme/tokens';
+import { useLayout, Grid } from '../../src/theme/responsive';
 import { Button } from '../../src/components/Button';
 import { PosGate } from '../../src/components/PosGate';
 import { alert } from '../../src/lib/alert';
@@ -27,6 +28,7 @@ export default function ProductsScreen() {
 }
 
 function Products() {
+  const { inset } = useLayout('list');
   const router = useRouter();
   const [products, setProducts] = useState<SevigoProduct[]>([]);
   const [loading, setLoading] = useState(true);
@@ -100,25 +102,25 @@ function Products() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      <View style={styles.header}>
-        <Pressable style={[styles.iconBtn, shadow.sm]} onPress={() => sevigoBack(router)}>
+      <View style={[styles.header, inset]}>
+        <Pressable accessibilityRole="button" accessibilityLabel={tr('Retour')} style={[styles.iconBtn, shadow.sm]} onPress={() => sevigoBack(router)}>
           <ArrowLeft size={22} color={colors.encre} />
         </Pressable>
         <Text style={[text.h2, { color: colors.encre }]}>{tr('Produits & stock')}</Text>
-        <Pressable style={[styles.iconBtn, shadow.sm]} onPress={() => openDraft({ ...EMPTY })}>
+        <Pressable accessibilityRole="button" accessibilityLabel={tr('Ajouter')} style={[styles.iconBtn, shadow.sm]} onPress={() => openDraft({ ...EMPTY })}>
           <Plus size={22} color={colors.encre} />
         </Pressable>
       </View>
 
       <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
-        <ScrollView ref={scrollRef} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+        <ScrollView ref={scrollRef} contentContainerStyle={[styles.scroll, inset]} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
           {draft && (
             <View style={[styles.card, shadow.card]}>
               <View style={styles.rowBetween}>
                 <Text style={[text.bodyMd, { color: colors.encre }]}>{draft.id ? tr('Modifier le produit') : tr('Nouveau produit')}</Text>
-                <Pressable onPress={() => setDraft(null)}><X size={20} color={colors.textMuted} /></Pressable>
+                <Pressable accessibilityRole="button" accessibilityLabel={tr('Fermer')} onPress={() => setDraft(null)}><X size={20} color={colors.textMuted} /></Pressable>
               </View>
-              <Pressable style={styles.photoBox} onPress={pickPhoto} disabled={uploading}>
+              <Pressable accessibilityRole="button" style={styles.photoBox} onPress={pickPhoto} disabled={uploading}>
                 {uploading ? <ActivityIndicator color={colors.vert} />
                   : draft.photoUrl ? <Image source={{ uri: draft.photoUrl }} style={styles.photoImg} />
                   : <><Camera size={20} color={colors.textMuted} /><Text style={[text.small, { color: colors.textMuted }]}>{tr('Photo (facultatif)')}</Text></>}
@@ -141,9 +143,9 @@ function Products() {
               <View style={{ height: spacing.md }} />
               <Button label={tr('Enregistrer')} onPress={submit} loading={saving} />
               {!!draft.id && (
-                <Pressable style={styles.archiveBtn} onPress={() => confirmArchive(products.find(p => p.id === draft.id)!)}>
+                <Pressable accessibilityRole="button" style={styles.archiveBtn} onPress={() => confirmArchive(products.find(p => p.id === draft.id)!)}>
                   <Archive size={16} color={colors.terre} />
-                  <Text style={[text.small, { color: colors.terre }]}>{tr('Archiver ce produit')}</Text>
+                  <Text style={[text.small, { color: colors.terreDark }]}>{tr('Archiver ce produit')}</Text>
                 </Pressable>
               )}
             </View>
@@ -168,26 +170,26 @@ function Products() {
                 {products.length === 0 ? tr('Aucun produit. Touchez + pour ajouter le premier.') : tr('Aucun résultat.')}
               </Text>
             </View>
-          ) : shown.map(p => {
+          ) : <Grid>{shown.map(p => {
             const low = isLowStock(p);
             return (
               <View key={p.id} style={[styles.card, shadow.card, styles.productRow]}>
-                <Pressable style={styles.productMain} onPress={() => openDraft({ id: p.id, name: p.name, price: String(p.price), stock: String(p.stock), openedStock: String(p.stock), threshold: String(p.lowStockThreshold), photoUrl: p.photoUrl })}>
+                <Pressable accessibilityRole="button" style={styles.productMain} onPress={() => openDraft({ id: p.id, name: p.name, price: String(p.price), stock: String(p.stock), openedStock: String(p.stock), threshold: String(p.lowStockThreshold), photoUrl: p.photoUrl })}>
                   {p.photoUrl ? <Image source={{ uri: p.photoUrl }} style={styles.thumb} /> : <View style={[styles.thumb, styles.thumbEmpty]}><Package size={20} color={colors.textMuted} /></View>}
                   <View style={{ flex: 1 }}>
-                    <Text style={[text.bodyMd, { color: colors.encre }]} numberOfLines={1}>{p.name}</Text>
+                    <Text style={[text.bodyMd, { color: colors.encre }]} numberOfLines={2}>{p.name}</Text>
                     <Text style={[text.small, { color: colors.textMuted }]}>{money(p.price)}</Text>
-                    {low && <Text style={[text.label, { color: colors.terre }]}>{p.stock === 0 ? tr('ÉPUISÉ') : tr('STOCK BAS')}</Text>}
+                    {low && <Text style={[text.label, { color: colors.terreDark }]}>{p.stock === 0 ? tr('ÉPUISÉ') : tr('STOCK BAS')}</Text>}
                   </View>
                 </Pressable>
                 <View style={styles.stepper}>
-                  <Pressable style={styles.stepBtn} onPress={() => bump(p, -1)}><Minus size={16} color={colors.encre} /></Pressable>
-                  <Text style={[text.bodyMd, { color: low ? colors.terre : colors.encre, minWidth: 34, textAlign: 'center' }]}>{p.stock}</Text>
-                  <Pressable style={styles.stepBtn} onPress={() => bump(p, 1)}><Plus size={16} color={colors.encre} /></Pressable>
+                  <Pressable accessibilityRole="button" accessibilityLabel={tr('Retirer un')} style={styles.stepBtn} onPress={() => bump(p, -1)}><Minus size={16} color={colors.encre} /></Pressable>
+                  <Text style={[text.bodyMd, { color: low ? colors.terreDark : colors.encre, minWidth: 34, textAlign: 'center' }]}>{p.stock}</Text>
+                  <Pressable accessibilityRole="button" accessibilityLabel={tr('Ajouter')} style={styles.stepBtn} onPress={() => bump(p, 1)}><Plus size={16} color={colors.encre} /></Pressable>
                 </View>
               </View>
             );
-          })}
+          })}</Grid>}
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -201,7 +203,7 @@ function Label({ children }: { children: React.ReactNode }) {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.creme },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
-  iconBtn: { width: 40, height: 40, borderRadius: radii.md, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' },
+  iconBtn: { width: 44, height: 44, borderRadius: radii.md, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' },
   scroll: { padding: spacing.xl, paddingTop: 0, gap: spacing.md, paddingBottom: spacing.xxxl },
   card: { backgroundColor: colors.white, borderRadius: radii.lg, padding: spacing.lg, borderWidth: 1, borderColor: colors.border },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
@@ -209,7 +211,7 @@ const styles = StyleSheet.create({
   twoCols: { flexDirection: 'row', gap: spacing.md },
   photoBox: { height: 96, borderRadius: radii.md, borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.border, alignItems: 'center', justifyContent: 'center', gap: 4, marginTop: spacing.md, overflow: 'hidden' },
   photoImg: { width: '100%', height: '100%' },
-  error: { color: colors.terre, fontSize: 14, marginTop: spacing.sm },
+  error: { color: colors.terreDark, fontSize: 14, marginTop: spacing.sm },
   archiveBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: spacing.md, paddingVertical: spacing.sm },
   lowBanner: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, backgroundColor: '#FBE9E3', borderRadius: radii.md, padding: spacing.md },
   searchBox: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, backgroundColor: colors.white, borderWidth: 1, borderColor: colors.border, borderRadius: radii.md, paddingHorizontal: spacing.lg, height: 48 },
@@ -220,5 +222,5 @@ const styles = StyleSheet.create({
   thumb: { width: 48, height: 48, borderRadius: radii.md },
   thumbEmpty: { backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
   stepper: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  stepBtn: { width: 34, height: 34, borderRadius: radii.sm, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
+  stepBtn: { width: 44, height: 44, borderRadius: radii.sm, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
 });

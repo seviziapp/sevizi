@@ -5,6 +5,7 @@ import { useRouter, useLocalSearchParams } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { ArrowLeft, Clock, Check } from 'lucide-react-native';
 import { colors, text, radii, spacing, shadow, gradients } from '../../src/theme/tokens';
+import { useLayout } from '../../src/theme/responsive';
 import { Button } from '../../src/components/Button';
 import { MobileMoneySheet } from '../../src/components/MobileMoneySheet';
 import { fetchProviderServices, fetchAvailableSlots } from '../../src/lib/api';
@@ -25,6 +26,7 @@ function toDateKey(d: Date) {
 }
 
 export default function BookAppointment() {
+  const { inset } = useLayout('form');
   const router = useRouter();
   const { providerId, providerName } = useLocalSearchParams<{ providerId?: string; providerName?: string }>();
 
@@ -77,7 +79,7 @@ export default function BookAppointment() {
   if (confirmed) {
     return (
       <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
-        <View style={styles.confirmedWrap}>
+        <View style={[styles.confirmedWrap, inset]}>
           <View style={[styles.confirmedIconWrap, shadow.glow]}>
             <LinearGradient colors={gradients.mint} style={styles.confirmedIcon}>
               <Check size={36} color={colors.white} />
@@ -94,22 +96,22 @@ export default function BookAppointment() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      <View style={styles.header}>
-        <Pressable style={[styles.back, shadow.sm]} onPress={() => router.back()}>
+      <View style={[styles.header, inset]}>
+        <Pressable accessibilityRole="button" accessibilityLabel={tr('Retour')} style={[styles.back, shadow.sm]} onPress={() => router.back()}>
           <ArrowLeft size={22} color={colors.encre} />
         </Pressable>
         <Text style={[text.h2, { color: colors.encre }]} numberOfLines={1}>{providerName ?? tr('Rendez-vous')}</Text>
-        <View style={{ width: 40 }} />
+        <View style={{ width: 44 }} />
       </View>
 
       {loading ? (
         <ActivityIndicator color={colors.vert} style={{ marginTop: 60 }} />
       ) : (
-        <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+        <ScrollView contentContainerStyle={[styles.scroll, inset]} showsVerticalScrollIndicator={false}>
           <Text style={[text.label, { color: colors.textMuted }]}>{tr('1. CHOISISSEZ UN SERVICE')}</Text>
           <View style={{ gap: spacing.sm }}>
             {services.map(s => (
-              <Pressable
+              <Pressable accessibilityRole="button"
                 key={s.id}
                 style={[styles.serviceCard, selectedService?.id === s.id && styles.serviceCardActive]}
                 onPress={() => setSelectedService(s)}
@@ -133,7 +135,7 @@ export default function BookAppointment() {
                 {days.map(d => {
                   const active = toDateKey(d) === toDateKey(selectedDate);
                   return (
-                    <Pressable key={toDateKey(d)} style={[styles.dayChip, active && styles.dayChipActive]} onPress={() => setSelectedDate(d)}>
+                    <Pressable accessibilityRole="button" key={toDateKey(d)} style={[styles.dayChip, active && styles.dayChipActive]} onPress={() => setSelectedDate(d)}>
                       <Text style={[text.small, { color: active ? colors.white : colors.textMuted }]}>{d.toLocaleDateString(locale(), { weekday: 'short' })}</Text>
                       <Text style={[text.bodyMd, { color: active ? colors.white : colors.encre }]}>{d.getDate()}</Text>
                     </Pressable>
@@ -151,7 +153,7 @@ export default function BookAppointment() {
                   {slots.map(iso => {
                     const active = selectedSlot === iso;
                     return (
-                      <Pressable key={iso} style={[styles.slot, active && styles.slotActive]} onPress={() => setSelectedSlot(iso)}>
+                      <Pressable accessibilityRole="button" key={iso} style={[styles.slot, active && styles.slotActive]} onPress={() => setSelectedSlot(iso)}>
                         <Clock size={13} color={active ? colors.white : colors.vert} />
                         <Text style={[text.small, { color: active ? colors.white : colors.encre }]}>
                           {new Date(iso).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })}
@@ -164,7 +166,7 @@ export default function BookAppointment() {
             </>
           )}
 
-          {!!error && <Text style={[text.small, { color: colors.terre, marginTop: spacing.md }]}>{error}</Text>}
+          {!!error && <Text style={[text.small, { color: colors.terreDark, marginTop: spacing.md }]}>{error}</Text>}
 
           {selectedService && selectedSlot && (
             <Button
@@ -191,15 +193,15 @@ export default function BookAppointment() {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.creme },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
-  back: { width: 40, height: 40, borderRadius: radii.md, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' },
+  back: { width: 44, height: 44, borderRadius: radii.md, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' },
   scroll: { padding: spacing.xl, paddingBottom: spacing.xxxl, gap: spacing.sm },
   serviceCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.white, borderRadius: radii.xl, padding: spacing.lg, borderWidth: 1, borderColor: 'rgba(6,41,31,0.05)' },
   serviceCardActive: { borderColor: colors.vert, backgroundColor: colors.surface },
   dayChip: { width: 56, height: 64, borderRadius: radii.lg, borderWidth: 1, borderColor: 'rgba(6,41,31,0.05)', backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center', gap: 2 },
-  dayChipActive: { backgroundColor: colors.vert, borderColor: colors.vert },
+  dayChipActive: { backgroundColor: colors.vertDark, borderColor: colors.vert },
   slotGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.sm },
   slot: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderRadius: radii.pill, borderWidth: 1, borderColor: 'rgba(6,41,31,0.05)', backgroundColor: colors.white },
-  slotActive: { backgroundColor: colors.vert, borderColor: colors.vert },
+  slotActive: { backgroundColor: colors.vertDark, borderColor: colors.vert },
   confirmedWrap: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.xl, gap: spacing.sm },
   confirmedIconWrap: { borderRadius: 36, marginBottom: spacing.md },
   confirmedIcon: { width: 72, height: 72, borderRadius: 36, alignItems: 'center', justifyContent: 'center' },

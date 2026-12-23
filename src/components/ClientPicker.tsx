@@ -5,6 +5,7 @@ import { Modal, View, Text, StyleSheet, Pressable, TextInput, ScrollView, Activi
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { X, Search, UserPlus, User } from 'lucide-react-native';
 import { colors, text, radii, spacing } from '../theme/tokens';
+import { useLayout } from '../theme/responsive';
 import { Button } from './Button';
 import { fetchClients, saveClient, SevigoClient } from '../lib/sevigo/clients';
 import { reportError } from '../lib/reportError';
@@ -13,6 +14,7 @@ import { tr } from '../i18n';
 export function ClientPicker({ visible, onClose, onSelect }: {
   visible: boolean; onClose: () => void; onSelect: (c: SevigoClient | null) => void;
 }) {
+  const { isPhone } = useLayout();
   const [clients, setClients] = useState<SevigoClient[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -43,18 +45,20 @@ export function ClientPicker({ visible, onClose, onSelect }: {
   }
 
   return (
-    <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
-      <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
+    <Modal visible={visible} transparent animationType={isPhone ? 'slide' : 'fade'} onRequestClose={onClose}>
+      <View style={[{ flex: 1 }, !isPhone && styles.backdrop]}>
+      {!isPhone && <Pressable tabIndex={-1} accessible={false} style={StyleSheet.absoluteFill} onPress={onClose} />}
+      <SafeAreaView role="dialog" aria-label={tr('Choisir un client')} style={[styles.safe, !isPhone && styles.dialog]} edges={isPhone ? ['top', 'bottom'] : []}>
         <View style={styles.header}>
           <Text style={[text.h2, { color: colors.encre }]}>{tr('Choisir un client')}</Text>
-          <Pressable onPress={onClose} style={styles.close}><X size={22} color={colors.encre} /></Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel={tr('Fermer')} onPress={onClose} style={styles.close}><X size={22} color={colors.encre} /></Pressable>
         </View>
         <View style={styles.searchBox}>
           <Search size={18} color={colors.textMuted} />
           <TextInput style={styles.searchInput} placeholder={tr('Nom ou téléphone…')} placeholderTextColor={colors.textMuted} value={search} onChangeText={setSearch} />
         </View>
         <ScrollView contentContainerStyle={styles.list} keyboardShouldPersistTaps="handled">
-          <Pressable style={styles.row} onPress={() => onSelect(null)}>
+          <Pressable accessibilityRole="button" style={styles.row} onPress={() => onSelect(null)}>
             <User size={18} color={colors.textMuted} />
             <Text style={[text.body, { color: colors.textMuted, flex: 1 }]}>{tr('Client de passage (non enregistré)')}</Text>
           </Pressable>
@@ -62,17 +66,17 @@ export function ClientPicker({ visible, onClose, onSelect }: {
             <View style={styles.addBox}>
               <TextInput style={styles.input} placeholder={tr('Nom du client')} placeholderTextColor={colors.textMuted} value={name} onChangeText={setName} />
               <TextInput style={styles.input} placeholder={tr('Téléphone (facultatif)')} placeholderTextColor={colors.textMuted} value={phone} onChangeText={setPhone} keyboardType="phone-pad" />
-              {!!error && <Text style={{ color: colors.terre, fontSize: 14 }}>{error}</Text>}
+              {!!error && <Text style={{ color: colors.terreDark, fontSize: 14 }}>{error}</Text>}
               <Button label={tr('Enregistrer et choisir')} onPress={addClient} loading={saving} />
             </View>
           ) : (
-            <Pressable style={[styles.row, styles.rowAdd]} onPress={() => setAdding(true)}>
+            <Pressable accessibilityRole="button" style={[styles.row, styles.rowAdd]} onPress={() => setAdding(true)}>
               <UserPlus size={18} color={colors.vert} />
-              <Text style={[text.bodyMd, { color: colors.vert, flex: 1 }]}>{tr('Nouveau client')}</Text>
+              <Text style={[text.bodyMd, { color: colors.vertDark, flex: 1 }]}>{tr('Nouveau client')}</Text>
             </Pressable>
           )}
           {loading ? <ActivityIndicator color={colors.vert} style={{ marginTop: 24 }} /> : shown.map(c => (
-            <Pressable key={c.id} style={styles.row} onPress={() => onSelect(c)}>
+            <Pressable accessibilityRole="button" key={c.id} style={styles.row} onPress={() => onSelect(c)}>
               <View style={styles.avatar}><Text style={[text.bodyMd, { color: colors.white }]}>{c.name[0]?.toUpperCase()}</Text></View>
               <View style={{ flex: 1 }}>
                 <Text style={[text.bodyMd, { color: colors.encre }]} numberOfLines={1}>{c.name}</Text>
@@ -85,14 +89,17 @@ export function ClientPicker({ visible, onClose, onSelect }: {
           )}
         </ScrollView>
       </SafeAreaView>
+      </View>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.creme },
+  backdrop: { alignItems: 'center', justifyContent: 'center', padding: spacing.xl, backgroundColor: 'rgba(6,41,31,0.45)' },
+  dialog: { flex: 0, width: '100%', maxWidth: 520, height: '80%', maxHeight: 640, borderRadius: radii.xl, overflow: 'hidden', paddingTop: spacing.sm },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.xl, paddingVertical: spacing.md },
-  close: { width: 40, height: 40, borderRadius: radii.md, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' },
+  close: { width: 44, height: 44, borderRadius: radii.md, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' },
   searchBox: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginHorizontal: spacing.xl, marginBottom: spacing.md, backgroundColor: colors.white, borderWidth: 1, borderColor: colors.border, borderRadius: radii.md, paddingHorizontal: spacing.lg, height: 48 },
   searchInput: { flex: 1, ...text.body, color: colors.encre },
   list: { paddingHorizontal: spacing.xl, paddingBottom: spacing.xxxl, gap: spacing.sm },

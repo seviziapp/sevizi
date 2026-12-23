@@ -16,6 +16,7 @@ import {
 } from '@expo-google-fonts/hanken-grotesk';
 import { SpaceMono_400Regular, SpaceMono_700Bold } from '@expo-google-fonts/space-mono';
 import { colors } from '../src/theme/tokens';
+import { addWebStyles } from '../src/theme/webStyles';
 import { isSevigoHost } from '../src/lib/brand';
 import { LanguageRoot } from '../src/i18n';
 
@@ -25,6 +26,8 @@ Sentry.init({
   dsn: 'https://2f48b209cccc07195ff559a41ef97a7c@o4511963789852672.ingest.de.sentry.io/4511963799617616',
   sendDefaultPii: true,
 });
+
+addWebStyles();
 
 function RootLayout() {
   // go.sevizi.app: Sèvi Go tab title and icon (screens with their own <Head> override the title).

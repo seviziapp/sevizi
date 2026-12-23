@@ -12,7 +12,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import Head from 'expo-router/head';
 import { FileText, Users, CreditCard, BarChart3, Store, Check, ArrowRight, ChevronDown, ChevronUp } from 'lucide-react-native';
-import { colors, text, radii, spacing, shadow } from '../src/theme/tokens';
+import { colors, text, radii, spacing, shadow, tapArea } from '../src/theme/tokens';
 import { SevigoLogoFull } from '../src/components/SevigoLogo';
 import { StaggerIn } from '../src/components/StaggerIn';
 import { SEVIGO_PLANS } from '../src/lib/sevigo/types';
@@ -87,8 +87,8 @@ export default function SevigoLanding() {
           <StaggerIn index={0}>
             <View style={styles.topBar}>
               <SevigoLogoFull height={34} />
-              <Pressable onPress={login} hitSlop={8}>
-                <Text style={[text.bodyMd, { color: colors.vert }]}>{tr('Se connecter')}</Text>
+              <Pressable accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center' }} onPress={login}>
+                <Text style={[text.bodyMd, { color: colors.vertDark }]}>{tr('Se connecter')}</Text>
               </Pressable>
             </View>
           </StaggerIn>
@@ -105,7 +105,7 @@ export default function SevigoLanding() {
             </StaggerIn>
             <StaggerIn index={3}>
               <View style={styles.ctaRow}>
-                <Pressable style={styles.cta} onPress={signup}>
+                <Pressable accessibilityRole="button" style={styles.cta} onPress={signup}>
                   <Text style={[text.bodyMd, { color: colors.white }]}>{CTA()}</Text>
                   <ArrowRight size={18} color={colors.white} />
                 </Pressable>
@@ -150,7 +150,7 @@ export default function SevigoLanding() {
                   <View style={styles.iconWrap}><f.Icon size={22} color={colors.vert} /></View>
                   <Text style={[text.h3, { color: colors.encre }]}>{f.title}</Text>
                   <Text style={[text.small, { color: colors.textMuted }]}>{f.body}</Text>
-                  <Text style={[text.label, { color: colors.vert }]}>{f.note.toUpperCase()}</Text>
+                  <Text style={[text.label, { color: colors.vertDark }]}>{f.note.toUpperCase()}</Text>
                 </View>
               ))}
             </View>
@@ -179,7 +179,7 @@ export default function SevigoLanding() {
               {SEVIGO_PLANS.map(p => (
                 <View key={p.id} style={[styles.plan, shadow.card, p.id === 'growth' && styles.planHot, wide && { flex: 1 }]}>
                   <Text style={[text.h3, { color: colors.encre }]}>{p.label}</Text>
-                  <Text style={[text.h2, { color: colors.vert }]}>
+                  <Text style={[text.h2, { color: colors.vertDark }]}>
                     {p.monthlyFee === 0 ? tr('0 F') : tr('{v0} F', { v0: p.monthlyFee.toLocaleString(locale()) })}
                     <Text style={[text.small, { color: colors.textMuted }]}> {tr('/ mois')}</Text>
                   </Text>
@@ -218,7 +218,7 @@ export default function SevigoLanding() {
           {/* 7. Closing CTA */}
           <View style={styles.closing}>
             <Text style={[text.h1, { color: colors.creme, textAlign: 'center' }]}>{tr("Chaque facture perdue est de l'argent qui ne revient pas")}</Text>
-            <Pressable style={styles.cta} onPress={signup}>
+            <Pressable accessibilityRole="button" style={styles.cta} onPress={signup}>
               <Text style={[text.bodyMd, { color: colors.white }]}>{CTA()}</Text>
               <ArrowRight size={18} color={colors.white} />
             </Pressable>
@@ -230,8 +230,8 @@ export default function SevigoLanding() {
             <Text style={[text.small, { color: colors.textMuted, textAlign: 'center' }]}>
               {tr('Sèvi Go fait partie de Sèvizi, la plateforme de services de Lomé.')}</Text>
             <View style={{ flexDirection: 'row', gap: spacing.lg, justifyContent: 'center' }}>
-              <Pressable onPress={() => router.push('/legal/terms' as any)}><Text style={[text.small, { color: colors.vert }]}>{tr('Conditions')}</Text></Pressable>
-              <Pressable onPress={() => router.push('/legal/privacy' as any)}><Text style={[text.small, { color: colors.vert }]}>{tr('Confidentialité')}</Text></Pressable>
+              <Pressable accessibilityRole="button" style={tapArea} onPress={() => router.push('/legal/terms' as any)}><Text style={[text.small, { color: colors.vertDark }]}>{tr('Conditions')}</Text></Pressable>
+              <Pressable accessibilityRole="button" style={tapArea} onPress={() => router.push('/legal/privacy' as any)}><Text style={[text.small, { color: colors.vertDark }]}>{tr('Confidentialité')}</Text></Pressable>
             </View>
           </View>
         </View>
@@ -249,14 +249,14 @@ const styles = StyleSheet.create({
   headline: { fontFamily: 'HankenGrotesk_800ExtraBold', fontSize: 34, lineHeight: 38, color: colors.encre },
   sub: { color: colors.textMuted, maxWidth: 640 },
   ctaRow: { gap: spacing.sm, alignItems: 'flex-start' },
-  cta: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, backgroundColor: colors.vert, paddingHorizontal: spacing.xl, height: 52, borderRadius: radii.md },
+  cta: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, backgroundColor: colors.vertDark, paddingHorizontal: spacing.xl, height: 52, borderRadius: radii.md },
   section: { gap: spacing.md },
   gap: { gap: spacing.md },
   problem: { backgroundColor: colors.white, borderRadius: radii.lg, padding: spacing.lg, borderLeftWidth: 4, borderLeftColor: colors.terre },
   card: { backgroundColor: colors.white, borderRadius: radii.lg, padding: spacing.lg, gap: spacing.sm, borderWidth: 1, borderColor: colors.border },
   iconWrap: { width: 44, height: 44, borderRadius: radii.md, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
   step: { gap: spacing.xs },
-  stepNum: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.vert, alignItems: 'center', justifyContent: 'center', marginBottom: spacing.xs },
+  stepNum: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.vertDark, alignItems: 'center', justifyContent: 'center', marginBottom: spacing.xs },
   plans: { gap: spacing.md, marginTop: spacing.sm },
   plan: { backgroundColor: colors.white, borderRadius: radii.lg, padding: spacing.lg, gap: 2, borderWidth: 1, borderColor: colors.border },
   planHot: { borderColor: colors.vert, borderWidth: 1.5 },

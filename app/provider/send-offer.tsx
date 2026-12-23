@@ -7,6 +7,8 @@ import { useRouter, useLocalSearchParams } from 'expo-router';
 import { X, Send, Clock, Crown, Lock, MapPin } from 'lucide-react-native';
 import { CategoryIcon } from '../../src/components/CategoryIcon';
 import { colors, text, radii, spacing, shadow } from '../../src/theme/tokens';
+import { fieldBox } from '../../src/theme/webStyles';
+import { useLayout } from '../../src/theme/responsive';
 import { Button } from '../../src/components/Button';
 import { sendOffer, fetchMyProviderProfile, fetchOfferStatsForRequest, fetchRequest } from '../../src/lib/api';
 import { computeCommission, formatCommissionPct } from '../../src/lib/pricing';
@@ -17,6 +19,7 @@ import { tr, locale } from '../../src/i18n';
 const ETA_CHIPS = ['Sous 30 min', 'Sous 1h', 'Sous 2h', 'Aujourd\'hui', 'Demain matin'];
 
 export default function SendOffer() {
+  const { inset } = useLayout('form');
   const router = useRouter();
   const { requestId, description, category } = useLocalSearchParams<{
     requestId?: string; description?: string; category?: string;
@@ -61,16 +64,16 @@ export default function SendOffer() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
-      <View style={styles.header}>
-        <Pressable style={styles.close} onPress={() => router.back()}>
+      <View style={[styles.header, inset]}>
+        <Pressable accessibilityRole="button" accessibilityLabel={tr('Fermer')} style={styles.close} onPress={() => router.back()}>
           <X size={22} color={colors.encre} />
         </Pressable>
         <Text style={[text.h2, { color: colors.encre }]}>{tr('Envoyer une offre')}</Text>
-        <View style={{ width: 40 }} />
+        <View style={{ width: 44 }} />
       </View>
 
       <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
-        <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+        <ScrollView contentContainerStyle={[styles.scroll, inset]} showsVerticalScrollIndicator={false}>
           {/* Request summary */}
           <View style={[styles.requestBox, shadow.card]}>
             <CategoryIcon category={category} size={24} />
@@ -94,7 +97,7 @@ export default function SendOffer() {
               </View>
             )
           ) : (
-            <Pressable style={styles.bidsBoxLocked} onPress={() => router.push('/provider/upgrade')}>
+            <Pressable accessibilityRole="button" style={styles.bidsBoxLocked} onPress={() => router.push('/provider/upgrade')}>
               <Lock size={14} color={colors.textMuted} />
               <Text style={[text.small, { color: colors.textMuted, flex: 1 }]}>
                 {tr('Passez à Sèvizi Pro pour voir les offres des autres prestataires sur cette demande.')}</Text>
@@ -102,7 +105,7 @@ export default function SendOffer() {
           )}
 
           {/* Site visit toggle — some trades can't give a firm price sight-unseen */}
-          <Pressable style={styles.visitToggle} onPress={() => setVisitRequired(v => !v)}>
+          <Pressable accessibilityRole="button" style={styles.visitToggle} onPress={() => setVisitRequired(v => !v)}>
             <View style={[styles.checkbox, visitRequired && styles.checkboxActive]}>
               {visitRequired && <MapPin size={12} color={colors.white} />}
             </View>
@@ -118,7 +121,7 @@ export default function SendOffer() {
             <Text style={[text.label, { color: colors.textMuted }]}>
               {visitRequired ? tr('ESTIMATION — À PARTIR DE (FCFA)') : tr('VOTRE PRIX (FCFA)')}
             </Text>
-            <View style={styles.priceRow}>
+            <View style={styles.priceRow} {...fieldBox}>
               <TextInput
                 style={styles.priceInput}
                 placeholder="0"
@@ -135,7 +138,7 @@ export default function SendOffer() {
           {visitRequired && (
             <View style={styles.field}>
               <Text style={[text.label, { color: colors.textMuted }]}>{tr("JUSQU'À (FCFA, OPTIONNEL)")}</Text>
-              <View style={styles.priceRow}>
+              <View style={styles.priceRow} {...fieldBox}>
                 <TextInput
                   style={styles.priceInput}
                   placeholder="0"
@@ -159,7 +162,7 @@ export default function SendOffer() {
             </View>
             <View style={styles.chips}>
               {ETA_CHIPS.map(chip => (
-                <Pressable
+                <Pressable accessibilityRole="button"
                   key={chip}
                   style={[styles.chip, eta === chip && styles.chipActive]}
                   onPress={() => setEta(chip)}
@@ -191,7 +194,7 @@ export default function SendOffer() {
                 {visitRequired ? tr('APERÇU DE VOTRE ESTIMATION') : tr('APERÇU DE VOTRE OFFRE')}
               </Text>
               <View style={styles.previewCard}>
-                <Text style={[text.data, { color: colors.encre, fontSize: 20 }]}>
+                <Text style={[text.data, { color: colors.encre, fontSize: 20, lineHeight: 27 }]}>
                   {visitRequired ? tr('À partir de {v0} F', { v0: parseInt(price || '0', 10).toLocaleString(locale()) }) + (priceMax ? ` – ${parseInt(priceMax, 10).toLocaleString(locale())} F` : '') : tr('{v0} F', { v0: parseInt(price || '0', 10).toLocaleString(locale()) })}
                 </Text>
                 <Text style={[text.small, { color: colors.textMuted }]}>{eta}</Text>
@@ -220,7 +223,7 @@ export default function SendOffer() {
           ) : null}
         </ScrollView>
 
-        <View style={styles.footer}>
+        <View style={[styles.footer, inset]}>
           {!!error && <Text style={styles.error}>{error}</Text>}
           <Button
             label={visitRequired ? tr("Envoyer l'estimation") : tr("Envoyer l'offre Express")}
@@ -239,14 +242,14 @@ const styles = StyleSheet.create({
   requestPhoto: { width: '100%', height: 180, borderRadius: radii.lg, backgroundColor: colors.surface },
   safe: { flex: 1, backgroundColor: colors.creme },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
-  close: { width: 40, height: 40, borderRadius: radii.md, backgroundColor: colors.white, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
+  close: { width: 44, height: 44, borderRadius: radii.md, backgroundColor: colors.white, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
   scroll: { padding: spacing.xl, gap: spacing.xl, paddingBottom: spacing.xxxl },
   requestBox: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: colors.white, borderRadius: radii.lg, padding: spacing.lg, borderWidth: 1, borderColor: colors.border },
   bidsBox: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, backgroundColor: '#FCEFC7', borderRadius: radii.md, padding: spacing.md },
   bidsBoxLocked: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, backgroundColor: colors.surface, borderRadius: radii.md, padding: spacing.md },
   visitToggle: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: colors.white, borderWidth: 1, borderColor: colors.border, borderRadius: radii.md, padding: spacing.lg },
   checkbox: { width: 22, height: 22, borderRadius: radii.sm, borderWidth: 1.5, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
-  checkboxActive: { backgroundColor: colors.vert, borderColor: colors.vert },
+  checkboxActive: { backgroundColor: colors.vertDark, borderColor: colors.vert },
   field: { gap: spacing.sm },
   fieldLabel: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   priceRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, backgroundColor: colors.white, borderWidth: 1.5, borderColor: colors.border, borderRadius: radii.md, paddingHorizontal: spacing.lg, height: 64 },
@@ -259,5 +262,5 @@ const styles = StyleSheet.create({
   previewCard: { backgroundColor: colors.surface, borderRadius: radii.lg, padding: spacing.lg, gap: spacing.xs },
   commissionRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: spacing.xs, paddingTop: spacing.xs, borderTopWidth: 1, borderTopColor: colors.border },
   footer: { padding: spacing.xl, borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: colors.creme, gap: spacing.sm },
-  error: { color: colors.terre, fontSize: 14, textAlign: 'center' },
+  error: { color: colors.terreDark, fontSize: 14, textAlign: 'center' },
 });

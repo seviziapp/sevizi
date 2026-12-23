@@ -7,6 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { ArrowLeft, Download, Phone, Mail, Trash2 } from 'lucide-react-native';
 import { colors, text, radii, spacing, shadow } from '../../src/theme/tokens';
+import { useLayout, Grid } from '../../src/theme/responsive';
 import { fetchWaitlist, deleteWaitlistEntry, WaitlistEntry } from '../../src/lib/api';
 import { timeAgo } from '../../src/lib/format';
 import { alert } from '../../src/lib/alert';
@@ -18,6 +19,7 @@ function csvCell(v: string | null) {
 }
 
 export default function AdminWaitlistScreen() {
+  const { inset } = useLayout('list');
   const router = useRouter();
   const [entries, setEntries] = useState<WaitlistEntry[] | null>(null);
   const [error, setError] = useState('');
@@ -54,14 +56,14 @@ export default function AdminWaitlistScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      <View style={styles.header}>
-        <Pressable style={styles.iconBtn} onPress={() => router.back()}><ArrowLeft size={20} color={colors.encre} /></Pressable>
+      <View style={[styles.header, inset]}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Retour" style={styles.iconBtn} onPress={() => router.back()}><ArrowLeft size={20} color={colors.encre} /></Pressable>
         <Text style={[text.h3, { color: colors.encre }]}>Liste d'attente clients</Text>
-        <Pressable style={styles.iconBtn} onPress={exportCsv} disabled={!entries?.length}><Download size={18} color={colors.encre} /></Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel="Exporter en CSV" style={styles.iconBtn} onPress={exportCsv} disabled={!entries?.length}><Download size={18} color={colors.encre} /></Pressable>
       </View>
 
-      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-        {error ? <Text style={[text.body, { color: colors.terre }]}>{error}</Text>
+      <ScrollView contentContainerStyle={[styles.scroll, inset]} showsVerticalScrollIndicator={false}>
+        {error ? <Text style={[text.body, { color: colors.terreDark }]}>{error}</Text>
           : !entries ? <ActivityIndicator color={colors.vert} style={{ marginTop: spacing.xl }} />
           : (
             <>
@@ -72,25 +74,25 @@ export default function AdminWaitlistScreen() {
               {entries.length === 0 && (
                 <Text style={[text.body, { color: colors.textMuted }]}>Personne pour l'instant. Les inscriptions apparaissent ici.</Text>
               )}
-              {entries.map(e => (
+              <Grid>{entries.map(e => (
                 <View key={e.id} style={[styles.card, shadow.card]}>
                   <View style={{ flex: 1, gap: 4 }}>
                     {e.phone && (
-                      <Pressable style={styles.row} onPress={() => open(`tel:+228${e.phone}`)}>
+                      <Pressable accessibilityRole="button" style={styles.row} onPress={() => open(`tel:+228${e.phone}`)}>
                         <Phone size={14} color={colors.vert} /><Text style={[text.bodyMd, { color: colors.encre }]}>{e.phone}</Text>
                       </Pressable>
                     )}
                     {e.email && (
-                      <Pressable style={styles.row} onPress={() => open(`mailto:${e.email}`)}>
+                      <Pressable accessibilityRole="button" style={styles.row} onPress={() => open(`mailto:${e.email}`)}>
                         <Mail size={14} color={colors.vert} /><Text style={[text.small, { color: colors.encre }]}>{e.email}</Text>
                       </Pressable>
                     )}
                     {e.service ? <Text style={[text.small, { color: colors.textMuted }]}>Cherche : {e.service}</Text> : null}
                     <Text style={[text.small, { color: colors.textMuted }]}>{timeAgo(e.createdAt)}</Text>
                   </View>
-                  <Pressable onPress={() => remove(e.id)} hitSlop={8}><Trash2 size={18} color={colors.terre} /></Pressable>
+                  <Pressable accessibilityRole="button" accessibilityLabel="Supprimer" style={{ width: 44, height: 44, margin: -10, alignItems: 'center', justifyContent: 'center' }} onPress={() => remove(e.id)}><Trash2 size={18} color={colors.terre} /></Pressable>
                 </View>
-              ))}
+              ))}</Grid>
             </>
           )}
       </ScrollView>
@@ -101,9 +103,9 @@ export default function AdminWaitlistScreen() {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.creme },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
-  iconBtn: { width: 40, height: 40, borderRadius: radii.md, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' },
+  iconBtn: { width: 44, height: 44, borderRadius: radii.md, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' },
   scroll: { padding: spacing.xl, paddingTop: 0, gap: spacing.md, paddingBottom: spacing.xxxl },
   hero: { backgroundColor: colors.encre, borderRadius: radii.xl, padding: spacing.xl },
   card: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: colors.white, borderRadius: radii.lg, padding: spacing.lg, borderWidth: 1, borderColor: colors.border },
-  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 36 },
 });

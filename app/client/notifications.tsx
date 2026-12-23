@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { ArrowLeft, Bell, CheckCheck, MessageCircle, CircleCheck, MapPin, Flag, Star } from 'lucide-react-native';
 import { colors, text, radii, spacing, shadow } from '../../src/theme/tokens';
+import { useLayout } from '../../src/theme/responsive';
 import { fetchNotifications, markAllNotificationsRead } from '../../src/lib/api';
 import type { Notification } from '../../src/lib/types';
 import { reportError } from '../../src/lib/reportError';
@@ -22,6 +23,7 @@ const ICONS: Record<string, NotifIcon> = {
 
 
 export default function Notifications() {
+  const { inset, margins } = useLayout('form');
   const router = useRouter();
   const [notifs, setNotifs] = useState<Notification[]>([]);
 
@@ -47,28 +49,28 @@ export default function Notifications() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      <View style={styles.header}>
-        <Pressable style={[styles.back, shadow.sm]} onPress={() => router.back()}>
+      <View style={[styles.header, inset]}>
+        <Pressable accessibilityRole="button" accessibilityLabel={tr('Retour')} style={[styles.back, shadow.sm]} onPress={() => router.back()}>
           <ArrowLeft size={22} color={colors.encre} />
         </Pressable>
         <Text style={[text.h2, { color: colors.encre }]}>{tr('Notifications')}</Text>
         {unreadCount > 0 ? (
-          <Pressable style={styles.readAll} onPress={readAll}>
+          <Pressable accessibilityRole="button" accessibilityLabel={tr('Tout marquer comme lu')} style={styles.readAll} onPress={readAll}>
             <CheckCheck size={18} color={colors.vert} />
           </Pressable>
         ) : (
-          <View style={{ width: 40 }} />
+          <View style={{ width: 44 }} />
         )}
       </View>
 
       {unreadCount > 0 && (
-        <View style={styles.unreadBanner}>
+        <View style={[styles.unreadBanner, margins]}>
           <Bell size={14} color={colors.vertDark} />
           <Text style={[text.small, { color: colors.vertDark }]}>{unreadCount} {tr('non lue')}{unreadCount > 1 ? 's' : ''}</Text>
         </View>
       )}
 
-      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={[styles.scroll, inset]} showsVerticalScrollIndicator={false}>
         {notifs.length === 0 && (
           <View style={styles.empty}>
             <Bell size={40} color={colors.border} />
@@ -76,7 +78,7 @@ export default function Notifications() {
           </View>
         )}
         {notifs.map(n => (
-          <Pressable
+          <Pressable accessibilityRole="button"
             key={n.id}
             style={[styles.card, !n.read && styles.cardUnread]}
             onPress={() => n.actionRoute && router.push(n.actionRoute as any)}
@@ -100,8 +102,8 @@ export default function Notifications() {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.creme },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
-  back: { width: 40, height: 40, borderRadius: radii.md, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' },
-  readAll: { width: 40, height: 40, borderRadius: radii.md, alignItems: 'center', justifyContent: 'center' },
+  back: { width: 44, height: 44, borderRadius: radii.md, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' },
+  readAll: { width: 44, height: 44, borderRadius: radii.md, alignItems: 'center', justifyContent: 'center' },
   unreadBanner: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginHorizontal: spacing.xl, backgroundColor: colors.surface, paddingHorizontal: spacing.lg, paddingVertical: spacing.sm, borderRadius: radii.lg },
   scroll: { padding: spacing.xl, gap: spacing.sm, paddingBottom: spacing.xxxl },
   card: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md, backgroundColor: colors.white, borderRadius: radii.xl, padding: spacing.lg, borderWidth: 1, borderColor: 'rgba(6,41,31,0.05)' },

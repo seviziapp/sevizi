@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { ArrowLeft, Check, Crown, ShieldCheck } from 'lucide-react-native';
 import { colors, text, radii, spacing, shadow } from '../../src/theme/tokens';
+import { useLayout } from '../../src/theme/responsive';
 import { Button } from '../../src/components/Button';
 import { MobileMoneySheet } from '../../src/components/MobileMoneySheet';
 import { fetchMyProviderProfile } from '../../src/lib/api';
@@ -22,6 +23,7 @@ function getFreeFeatures(): string[] {
 }
 
 export default function UpgradeToPro() {
+  const { inset } = useLayout('list');
   const router = useRouter();
   const [loading, setLoading] = useState(true);
   const [isPro, setIsPro] = useState(false);
@@ -60,18 +62,18 @@ export default function UpgradeToPro() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
-      <View style={styles.header}>
-        <Pressable style={styles.back} onPress={() => router.back()}>
+      <View style={[styles.header, inset]}>
+        <Pressable accessibilityRole="button" accessibilityLabel={tr('Retour')} style={styles.back} onPress={() => router.back()}>
           <ArrowLeft size={22} color={colors.encre} />
         </Pressable>
         <Text style={[text.h2, { color: colors.encre }]}>{tr('Sèvizi Pro')}</Text>
-        <View style={{ width: 40 }} />
+        <View style={{ width: 44 }} />
       </View>
 
       {loading ? (
         <ActivityIndicator color={colors.vert} style={{ marginTop: 60 }} />
       ) : isPro ? (
-        <View style={styles.activeWrap}>
+        <View style={[styles.activeWrap, inset]}>
           <View style={styles.activeIcon}>
             <Crown size={36} color={colors.soleil} fill={colors.soleil} />
           </View>
@@ -80,7 +82,7 @@ export default function UpgradeToPro() {
             {tr('Commission réduite, placement prioritaire et badge vérifié sont déjà actifs sur votre profil.')}</Text>
         </View>
       ) : (
-        <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+        <ScrollView contentContainerStyle={[styles.scroll, inset]} showsVerticalScrollIndicator={false}>
           <View style={styles.hero}>
             <Crown size={32} color={colors.soleil} fill={colors.soleil} />
             <Text style={[text.display, { color: colors.encre, fontSize: 28, textAlign: 'center' }]}>
@@ -119,7 +121,7 @@ export default function UpgradeToPro() {
           <View style={styles.section}>
             <View style={styles.noteRow}>
               <ShieldCheck size={14} color={colors.textMuted} />
-              <Text style={[text.label, { color: colors.textMuted, flex: 1 }]}>
+              <Text style={[text.caption, { color: colors.textMuted, flex: 1 }]}>
                 {tr('Paiement par mobile money (Flooz ou Mixx by Yas) via FedaPay. Votre badge vérifié est activé dès la confirmation.')}</Text>
             </View>
           </View>
@@ -160,7 +162,7 @@ export default function UpgradeToPro() {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.creme },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
-  back: { width: 40, height: 40, borderRadius: radii.md, backgroundColor: colors.white, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
+  back: { width: 44, height: 44, borderRadius: radii.md, backgroundColor: colors.white, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
   scroll: { padding: spacing.xl, gap: spacing.xl, paddingBottom: spacing.xxxl },
   hero: { alignItems: 'center', gap: spacing.sm },
   compareRow: { flexDirection: 'row', gap: spacing.md },
@@ -170,7 +172,7 @@ const styles = StyleSheet.create({
   featureRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 6, marginTop: spacing.xs },
   section: { gap: spacing.sm },
   noteRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.sm },
-  error: { color: colors.terre, fontSize: 14 },
+  error: { color: colors.terreDark, fontSize: 14 },
   promoInput: { height: 48, borderWidth: 1, borderColor: colors.border, borderRadius: radii.md, paddingHorizontal: spacing.lg, ...text.body, color: colors.encre, marginTop: spacing.xs, backgroundColor: colors.white } as any,
   activeWrap: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.md, paddingHorizontal: spacing.xxl },
   activeIcon: { width: 72, height: 72, borderRadius: 36, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },

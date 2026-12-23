@@ -5,6 +5,7 @@ import { useRouter } from 'expo-router';
 import { ArrowLeft, Plus, X, ImagePlus, Lock, Check, Copy, Share2 } from 'lucide-react-native';
 import { CategoryIcon } from '../../src/components/CategoryIcon';
 import { colors, text, radii, spacing, shadow } from '../../src/theme/tokens';
+import { useLayout } from '../../src/theme/responsive';
 import { Button } from '../../src/components/Button';
 import { pickFile } from '../../src/lib/pickFile';
 import { fetchMyProviderProfile, updateProviderProfile, uploadDocument, isUsernameAvailable, updateProviderUsername, isValidUsername } from '../../src/lib/api';
@@ -18,6 +19,7 @@ const BOOKING_LINK_ORIGIN = 'https://sevizi.app';
 type UsernameStatus = 'idle' | 'checking' | 'available' | 'taken' | 'invalid';
 
 export default function EditProviderProfile() {
+  const { inset } = useLayout('form');
   const router = useRouter();
   const [loading, setLoading] = useState(true);
   const [name, setName] = useState('');
@@ -151,18 +153,18 @@ export default function EditProviderProfile() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      <View style={styles.header}>
-        <Pressable style={styles.back} onPress={() => router.back()}>
+      <View style={[styles.header, inset]}>
+        <Pressable accessibilityRole="button" accessibilityLabel={tr('Retour')} style={styles.back} onPress={() => router.back()}>
           <ArrowLeft size={22} color={colors.encre} />
         </Pressable>
         <Text style={[text.h2, { color: colors.encre }]}>{tr('Modifier le profil')}</Text>
-        <View style={{ width: 40 }} />
+        <View style={{ width: 44 }} />
       </View>
 
       {loading ? (
         <ActivityIndicator color={colors.vert} style={{ marginTop: 60 }} />
       ) : (
-        <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+        <ScrollView contentContainerStyle={[styles.scroll, inset]} showsVerticalScrollIndicator={false}>
           <Text style={[text.label, { color: colors.textMuted }]}>{tr("NOM DE L'ENTREPRISE")}</Text>
           <TextInput style={styles.input} value={name} onChangeText={setName} placeholder={tr("Nom de l'entreprise")} placeholderTextColor={colors.textMuted} />
 
@@ -194,17 +196,17 @@ export default function EditProviderProfile() {
             {gallery.map((url, i) => (
               <View key={i} style={styles.galleryItem}>
                 <Image source={{ uri: url }} style={styles.galleryImg} resizeMode="cover" />
-                <Pressable style={styles.removeBtn} onPress={() => removePhoto(url)}>
+                <Pressable accessibilityRole="button" accessibilityLabel={tr('Fermer')} style={styles.removeBtn} onPress={() => removePhoto(url)}>
                   <X size={12} color={colors.white} />
                 </Pressable>
               </View>
             ))}
             {gallery.length < galleryCap ? (
-              <Pressable style={[styles.galleryItem, styles.addTile]} onPress={addPhoto} disabled={uploading}>
+              <Pressable accessibilityRole="button" accessibilityLabel={tr('Ajouter une photo')} style={[styles.galleryItem, styles.addTile]} onPress={addPhoto} disabled={uploading}>
                 {uploading ? <ActivityIndicator size="small" color={colors.vert} /> : <ImagePlus size={24} color={colors.textMuted} />}
               </Pressable>
             ) : (
-              <Pressable style={[styles.galleryItem, styles.addTile]} onPress={() => router.push('/provider/upgrade')}>
+              <Pressable accessibilityRole="button" accessibilityLabel={tr('Débloquer plus de photos')} style={[styles.galleryItem, styles.addTile]} onPress={() => router.push('/provider/upgrade')}>
                 <Lock size={20} color={colors.textMuted} />
               </Pressable>
             )}
@@ -217,7 +219,7 @@ export default function EditProviderProfile() {
             {CATEGORIES.map(c => {
               const active = c.key === primaryCategory;
               return (
-                <Pressable
+                <Pressable accessibilityRole="button"
                   key={c.key}
                   style={[styles.chip, active && styles.chipActive]}
                   onPress={() => selectPrimaryCategory(c.key)}
@@ -239,7 +241,7 @@ export default function EditProviderProfile() {
             {CATEGORIES.filter(c => c.key !== primaryCategory).map(c => {
               const active = extraCategories.includes(c.key);
               return (
-                <Pressable
+                <Pressable accessibilityRole="button"
                   key={c.key}
                   style={[styles.chip, active && styles.chipActive, !isPro && styles.chipLocked]}
                   onPress={() => toggleExtraCategory(c.key)}
@@ -296,7 +298,7 @@ export default function EditProviderProfile() {
               )}
             </View>
           ) : (
-            <Pressable style={styles.lockedBox} onPress={() => router.push('/provider/upgrade')}>
+            <Pressable accessibilityRole="button" style={styles.lockedBox} onPress={() => router.push('/provider/upgrade')}>
               <Lock size={14} color={colors.textMuted} />
               <Text style={[text.small, { color: colors.textMuted, flex: 1 }]}>
                 {tr('Passez à Sèvizi Pro pour obtenir un lien de réservation à partager avec vos clients.')}</Text>
@@ -316,7 +318,7 @@ export default function EditProviderProfile() {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.creme },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
-  back: { width: 40, height: 40, borderRadius: radii.md, backgroundColor: colors.white, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
+  back: { width: 44, height: 44, borderRadius: radii.md, backgroundColor: colors.white, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
   scroll: { padding: spacing.xl, paddingBottom: spacing.xxxl },
   input: {
     backgroundColor: colors.white, borderWidth: 1, borderColor: colors.border, borderRadius: radii.md,
@@ -337,7 +339,7 @@ const styles = StyleSheet.create({
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: spacing.md, height: 36, borderRadius: radii.pill, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.white },
   chipActive: { backgroundColor: colors.encre, borderColor: colors.encre },
   chipLocked: { opacity: 0.6 },
-  error: { color: colors.terre, fontSize: 14, marginTop: spacing.md },
+  error: { color: colors.terreDark, fontSize: 14, marginTop: spacing.md },
   usernameRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, backgroundColor: colors.white, borderWidth: 1, borderColor: colors.border, borderRadius: radii.md, paddingHorizontal: spacing.lg, height: 52 },
   usernameInput: { flex: 1, fontSize: 16, fontFamily: 'HankenGrotesk_400Regular', color: colors.encre, outlineStyle: 'none' } as any,
   linkActions: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.xs },

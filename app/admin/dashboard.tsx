@@ -7,6 +7,7 @@ import {
   AlertTriangle, TrendingUp, MapPin, Wallet,
 } from 'lucide-react-native';
 import { colors, text, radii, spacing, shadow } from '../../src/theme/tokens';
+import { useLayout } from '../../src/theme/responsive';
 import { Logo } from '../../src/components/Logo';
 import { fetchAdminStats, fetchMyProfile } from '../../src/lib/api';
 import { supabase } from '../../src/lib/supabase';
@@ -14,6 +15,7 @@ import type { AdminStats } from '../../src/lib/types';
 import { reportError } from '../../src/lib/reportError';
 
 export default function AdminDashboard() {
+  const { inset, isPhone } = useLayout('list');
   const router = useRouter();
   const [stats, setStats] = useState<AdminStats | null>(null);
   const [isSuperAdmin, setIsSuperAdmin] = useState(false);
@@ -28,17 +30,17 @@ export default function AdminDashboard() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={[styles.scroll, inset]} showsVerticalScrollIndicator={false}>
         {/* Header */}
         <View style={styles.header}>
           <View style={styles.logoRow}>
-            <Logo size={36} />
+            {isPhone && <Logo size={36} />}
             <View>
               <Text style={[text.label, { color: colors.textMuted }]}>BACK-OFFICE</Text>
               <Text style={[text.bodyMd, { color: colors.encre }]}>Sèvizi Admin</Text>
             </View>
           </View>
-          <Pressable style={styles.exitBtn} onPress={async () => { await supabase.auth.signOut(); router.replace('/onboarding/auth'); }}>
+          <Pressable accessibilityRole="button" style={styles.exitBtn} onPress={async () => { await supabase.auth.signOut(); router.replace('/onboarding/auth'); }}>
             <Text style={[text.small, { color: colors.textMuted }]}>Déconnexion</Text>
           </Pressable>
         </View>
@@ -47,25 +49,25 @@ export default function AdminDashboard() {
         {stats && (stats.openRequests > 0 || stats.pendingVerifications > 0 || stats.openDisputes > 0 || (isSuperAdmin && stats.pendingWithdrawals > 0)) && (
           <View style={styles.alertsRow}>
             {stats.openRequests > 0 && (
-              <Pressable style={[styles.alertCard, { borderColor: colors.soleil }]} onPress={() => router.push('/admin/requests')}>
+              <Pressable accessibilityRole="button" style={[styles.alertCard, { borderColor: colors.soleil }]} onPress={() => router.push('/admin/requests')}>
                 <Clock size={16} color={colors.soleil} />
                 <Text style={[text.small, { color: colors.encre }]}>{stats.openRequests} demande{stats.openRequests > 1 ? 's' : ''} ouverte{stats.openRequests > 1 ? 's' : ''} — à suivre</Text>
               </Pressable>
             )}
             {stats.pendingVerifications > 0 && (
-              <Pressable style={[styles.alertCard, { borderColor: colors.soleil }]} onPress={() => router.push('/admin/verification')}>
+              <Pressable accessibilityRole="button" style={[styles.alertCard, { borderColor: colors.soleil }]} onPress={() => router.push('/admin/verification')}>
                 <ShieldCheck size={16} color={colors.soleil} />
                 <Text style={[text.small, { color: colors.encre }]}>{stats.pendingVerifications} vérifications en attente</Text>
               </Pressable>
             )}
             {stats.openDisputes > 0 && (
-              <Pressable style={[styles.alertCard, { borderColor: colors.terre }]} onPress={() => router.push('/admin/disputes')}>
+              <Pressable accessibilityRole="button" style={[styles.alertCard, { borderColor: colors.terre }]} onPress={() => router.push('/admin/disputes')}>
                 <AlertTriangle size={16} color={colors.terre} />
                 <Text style={[text.small, { color: colors.encre }]}>{stats.openDisputes} litiges ouverts</Text>
               </Pressable>
             )}
             {isSuperAdmin && stats.pendingWithdrawals > 0 && (
-              <Pressable style={[styles.alertCard, { borderColor: colors.vert }]} onPress={() => router.push('/admin/withdrawals')}>
+              <Pressable accessibilityRole="button" style={[styles.alertCard, { borderColor: colors.vert }]} onPress={() => router.push('/admin/withdrawals')}>
                 <Wallet size={16} color={colors.vert} />
                 <Text style={[text.small, { color: colors.encre }]}>{stats.pendingWithdrawals} demande{stats.pendingWithdrawals > 1 ? 's' : ''} de retrait</Text>
               </Pressable>
@@ -89,7 +91,7 @@ export default function AdminDashboard() {
         {stats && (
           <View style={[styles.rateCard, shadow.card]}>
             <Text style={[text.label, { color: colors.textMuted }]}>TAUX DE RÉPONSE GLOBAL</Text>
-            <Text style={[text.data, { color: colors.encre, fontSize: 28, marginTop: 4 }]}>{stats.responseRate}%</Text>
+            <Text style={[text.data, { color: colors.encre, fontSize: 28, lineHeight: 34, marginTop: 4 }]}>{stats.responseRate}%</Text>
             <View style={styles.barTrack}>
               <View style={[styles.barFill, { width: `${stats.responseRate}%` }]} />
             </View>
@@ -127,14 +129,14 @@ export default function AdminDashboard() {
             { label: 'Diffuser un message', route: '/admin/broadcast', count: null },
             ...(isSuperAdmin ? [{ label: 'Équipe admin', route: '/admin/team', count: null }] : []),
           ].map(l => (
-            <Pressable key={l.label} style={styles.quickLink} onPress={() => router.push(l.route as any)}>
+            <Pressable accessibilityRole="button" key={l.label} style={styles.quickLink} onPress={() => router.push(l.route as any)}>
               <Text style={[text.bodyMd, { color: colors.encre, flex: 1 }]}>{l.label}</Text>
               {l.count != null && l.count > 0 && (
                 <View style={styles.countBadge}>
                   <Text style={[text.label, { color: colors.white }]}>{l.count}</Text>
                 </View>
               )}
-              <Text style={[text.small, { color: colors.vert }]}>→</Text>
+              <Text style={[text.small, { color: colors.vertDark }]}>→</Text>
             </Pressable>
           ))}
         </View>
@@ -148,7 +150,7 @@ function KPI({ icon, value, label, onPress }: { icon: React.ReactNode; value: st
   return (
     <Container style={[styles.kpi, shadow.card]} onPress={onPress}>
       <View style={styles.kpiIcon}>{icon}</View>
-      <Text style={[text.data, { color: colors.encre, fontSize: 22, marginTop: spacing.sm }]}>{value}</Text>
+      <Text style={[text.data, { color: colors.encre, fontSize: 22, lineHeight: 26, marginTop: spacing.sm }]}>{value}</Text>
       <Text style={[text.label, { color: colors.textMuted, marginTop: 2 }]}>{label.toUpperCase()}</Text>
     </Container>
   );
@@ -163,7 +165,7 @@ const styles = StyleSheet.create({
   alertsRow: { gap: spacing.sm },
   alertCard: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, backgroundColor: colors.white, borderRadius: radii.md, padding: spacing.md, borderWidth: 1 },
   kpiGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
-  kpi: { flex: 1, minWidth: '29%', backgroundColor: colors.white, borderRadius: radii.lg, padding: spacing.lg, borderWidth: 1, borderColor: colors.border },
+  kpi: { flexGrow: 1, flexBasis: 130, backgroundColor: colors.white, borderRadius: radii.lg, padding: spacing.lg, borderWidth: 1, borderColor: colors.border },
   kpiIcon: { width: 36, height: 36, borderRadius: radii.sm, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
   rateCard: { backgroundColor: colors.white, borderRadius: radii.lg, padding: spacing.lg, gap: spacing.sm, borderWidth: 1, borderColor: colors.border },
   barTrack: { height: 8, borderRadius: 4, backgroundColor: colors.surface, overflow: 'hidden' },

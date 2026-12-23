@@ -7,6 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Camera, LogOut } from 'lucide-react-native';
 import { colors, text, radii, spacing, shadow } from '../src/theme/tokens';
+import { useLayout } from '../src/theme/responsive';
 import { Button } from '../src/components/Button';
 import { LanguageSwitch } from '../src/components/LanguageSwitch';
 import { SevigoLogoFull } from '../src/components/SevigoLogo';
@@ -20,6 +21,7 @@ import { tr } from '../src/i18n';
 type FieldKey = 'name' | 'business' | 'phone' | 'email';
 
 export default function SevigoSetup() {
+  const { inset } = useLayout('form');
   const router = useRouter();
   const [fullName, setFullName] = useState('');
   const [businessName, setBusinessName] = useState('');
@@ -101,7 +103,7 @@ export default function SevigoSetup() {
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
-        <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+        <ScrollView contentContainerStyle={[styles.scroll, inset]} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
           <View style={styles.top}>
             <SevigoLogoFull height={30} />
             <View><LanguageSwitch compact /></View>
@@ -131,7 +133,7 @@ export default function SevigoSetup() {
                 <TextInput style={styles.input} placeholder={tr('Quartier, ville')} placeholderTextColor={colors.textMuted} value={address} onChangeText={setAddress} />
               </Field>
               <Field label={tr('Logo (facultatif)')}>
-                <Pressable style={styles.logoPicker} onPress={pickLogo} disabled={uploading}>
+                <Pressable accessibilityRole="button" accessibilityLabel={tr('Ajouter une photo')} style={styles.logoPicker} onPress={pickLogo} disabled={uploading}>
                   {uploading ? <ActivityIndicator color={colors.vert} />
                     : logoUrl ? <Image source={{ uri: logoUrl }} style={styles.logoImg} resizeMode="contain" />
                     : <Camera size={22} color={colors.textMuted} />}
@@ -143,7 +145,7 @@ export default function SevigoSetup() {
             </>
           )}
 
-          <Pressable style={styles.logout} onPress={logout}>
+          <Pressable accessibilityRole="button" style={styles.logout} onPress={logout}>
             <LogOut size={16} color={colors.textMuted} />
             <Text style={[text.small, { color: colors.textMuted }]}>{tr('Se déconnecter')}</Text>
           </Pressable>
@@ -164,11 +166,11 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.creme },
-  scroll: { padding: spacing.xl, gap: spacing.lg, paddingBottom: spacing.xxxl, width: '100%', maxWidth: 560, alignSelf: 'center' },
+  scroll: { padding: spacing.xl, gap: spacing.lg, paddingBottom: spacing.xxxl },
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   input: { backgroundColor: colors.white, borderWidth: 1, borderColor: colors.border, borderRadius: radii.lg, paddingHorizontal: spacing.lg, height: 48, ...text.body, color: colors.encre, ...shadow.sm },
   logoPicker: { width: 88, height: 88, borderRadius: radii.xl, backgroundColor: colors.white, borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.border, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   logoImg: { width: '100%', height: '100%' },
-  error: { color: colors.terre, fontSize: 14, textAlign: 'center' },
+  error: { color: colors.terreDark, fontSize: 14, textAlign: 'center' },
   logout: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: spacing.sm },
 });

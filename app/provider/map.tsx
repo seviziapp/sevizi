@@ -5,6 +5,7 @@ import { useRouter } from 'expo-router';
 import { Navigation, ChevronRight, Crosshair, X } from 'lucide-react-native';
 import { CategoryIcon } from '../../src/components/CategoryIcon';
 import { colors, text, radii, spacing, shadow } from '../../src/theme/tokens';
+import { useLayout } from '../../src/theme/responsive';
 import { fetchNearbyRequests, resolveMyLocation, LOME } from '../../src/lib/api';
 import { getCurrentPosition } from '../../src/lib/geolocation';
 import { MarkersMap, type MapMarker } from '../../src/components/MarkersMap';
@@ -14,6 +15,7 @@ import { tr } from '../../src/i18n';
 const TOP_CATS = CATEGORIES.slice(0, 5);
 
 export default function ProviderMap() {
+  const { isPhone } = useLayout();
   const router = useRouter();
   const [center, setCenter] = useState<GeoPoint>(LOME);
   const [requests, setRequests] = useState<ServiceRequest[]>([]);
@@ -88,6 +90,7 @@ export default function ProviderMap() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
+      <View style={[styles.body, !isPhone && styles.bodyWide]}>
       <View style={styles.mapLayer}>
         <MarkersMap center={center} markers={markers} fill />
         <View style={styles.topOverlay}>
@@ -95,17 +98,17 @@ export default function ProviderMap() {
             {loading ? tr('Recherche…') : tr('{length} demande{s1} dans votre zone', { length: requests.length, s1: requests.length > 1 ? 's' : '' })}
           </Text>
         </View>
-        <Pressable style={styles.locateBtn} onPress={recenter} disabled={locating}>
+        <Pressable accessibilityRole="button" accessibilityLabel={tr('Ma position')} style={styles.locateBtn} onPress={recenter} disabled={locating}>
           {locating ? <ActivityIndicator size="small" color={colors.vert} /> : <Crosshair size={18} color={colors.encre} />}
         </Pressable>
 
         {/* Category filter chips */}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipsScroll} contentContainerStyle={styles.chips}>
-          <Pressable style={[styles.chip, !filter && styles.chipActive]} onPress={() => setFilter(null)}>
+          <Pressable accessibilityRole="button" style={[styles.chip, !filter && styles.chipActive]} onPress={() => setFilter(null)}>
             <Text style={[text.small, { color: !filter ? colors.white : colors.encre }]}>{tr('Toutes')}</Text>
           </Pressable>
           {TOP_CATS.map(c => (
-            <Pressable key={c.key} style={[styles.chip, filter === c.key && styles.chipActive]} onPress={() => setFilter(c.key)}>
+            <Pressable accessibilityRole="button" key={c.key} style={[styles.chip, filter === c.key && styles.chipActive]} onPress={() => setFilter(c.key)}>
               <CategoryIcon category={c.key} size={14} color={filter === c.key ? colors.white : colors.vert} />
               <Text style={[text.small, { color: filter === c.key ? colors.white : colors.encre }]}>{c.label}</Text>
             </Pressable>
@@ -114,8 +117,8 @@ export default function ProviderMap() {
       </View>
 
       {/* Bottom sheet: selected request or list */}
-      <View style={[styles.sheet, shadow.card]}>
-        <View style={styles.handle} />
+      <View style={[styles.sheet, shadow.card, !isPhone && styles.sidePanel]}>
+        {isPhone && <View style={styles.handle} />}
         {selected ? (
           <View style={{ gap: spacing.md }}>
             <View style={styles.selectedHead}>
@@ -126,7 +129,7 @@ export default function ProviderMap() {
                 <Text style={[text.h3, { color: colors.encre }]}>{cat?.label}</Text>
                 <Text style={[text.small, { color: colors.textMuted }]} numberOfLines={2}>{selected.description}</Text>
               </View>
-              <Pressable onPress={() => setSelected(null)} style={styles.closeBtn}>
+              <Pressable accessibilityRole="button" accessibilityLabel={tr('Fermer')} onPress={() => setSelected(null)} style={styles.closeBtn}>
                 <X size={16} color={colors.textMuted} />
               </Pressable>
             </View>
@@ -135,9 +138,9 @@ export default function ProviderMap() {
               <Text style={[text.small, { color: colors.textMuted }]}>
                 {selected.locationLabel}{selected.distanceKm != null ? tr(' · {v0} km', { v0: selected.distanceKm.toFixed(1) }) : ''}
               </Text>
-              {selected.urgent && <View style={styles.urgentBadge}><Text style={[text.label, { color: colors.terre }]}>{tr('URGENT')}</Text></View>}
+              {selected.urgent && <View style={styles.urgentBadge}><Text style={[text.label, { color: colors.terreDark }]}>{tr('URGENT')}</Text></View>}
             </View>
-            <Pressable
+            <Pressable accessibilityRole="button"
               style={styles.offerBtn}
               onPress={() => router.push({ pathname: '/provider/send-offer', params: { requestId: selected.id, description: selected.description, category: selected.category } })}
             >
@@ -152,11 +155,11 @@ export default function ProviderMap() {
         ) : (
           <>
             <Text style={[text.h3, { color: colors.encre, marginBottom: spacing.md }]}>{tr('Demandes proches')}</Text>
-            <ScrollView showsVerticalScrollIndicator={false} style={{ maxHeight: 220 }}>
+            <ScrollView showsVerticalScrollIndicator={false} style={isPhone ? { maxHeight: 220 } : { flex: 1 }}>
               {sorted.map((r, i) => {
                 const c = CATEGORIES.find(cc => cc.key === r.category);
                 return (
-                  <Pressable key={r.id} style={[styles.row, i === 0 && styles.rowFirst]} onPress={() => setSelected(r)}>
+                  <Pressable accessibilityRole="button" key={r.id} style={[styles.row, i === 0 && styles.rowFirst]} onPress={() => setSelected(r)}>
                     <CategoryIcon category={r.category} size={18} />
                     <View style={{ flex: 1 }}>
                       <Text style={[text.bodyMd, { color: colors.encre }]}>{c?.label}</Text>
@@ -164,7 +167,7 @@ export default function ProviderMap() {
                         <Text style={[text.label, { color: colors.textMuted }]}>{r.distanceKm.toFixed(1)} {tr('km')}</Text>
                       )}
                     </View>
-                    {r.urgent && <View style={styles.urgentBadge}><Text style={[text.label, { color: colors.terre }]}>{tr('URGENT')}</Text></View>}
+                    {r.urgent && <View style={styles.urgentBadge}><Text style={[text.label, { color: colors.terreDark }]}>{tr('URGENT')}</Text></View>}
                     <ChevronRight size={16} color={colors.textMuted} />
                   </Pressable>
                 );
@@ -173,27 +176,31 @@ export default function ProviderMap() {
           </>
         )}
       </View>
+      </View>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.surface },
+  body: { flex: 1 },
+  bodyWide: { flexDirection: 'row-reverse' },
   mapLayer: { flex: 1 },
+  sidePanel: { width: '40%', maxWidth: 400, maxHeight: '100%', borderTopLeftRadius: 0, borderTopRightRadius: 0, paddingTop: spacing.xl, borderRightWidth: 1, borderRightColor: colors.border },
   topOverlay: { position: 'absolute', top: spacing.lg, alignSelf: 'center', backgroundColor: colors.white, paddingHorizontal: spacing.lg, paddingVertical: spacing.sm, borderRadius: radii.pill, ...shadow.card },
-  locateBtn: { position: 'absolute', top: spacing.lg, right: spacing.lg, width: 40, height: 40, borderRadius: radii.md, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center', ...shadow.card },
+  locateBtn: { position: 'absolute', top: spacing.lg, right: spacing.lg, width: 44, height: 44, borderRadius: radii.md, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center', ...shadow.card },
   chipsScroll: { position: 'absolute', bottom: spacing.lg, left: 0, right: 0 },
   chips: { paddingHorizontal: spacing.lg, gap: spacing.sm },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: spacing.md, height: 34, borderRadius: radii.pill, backgroundColor: colors.white, ...shadow.card },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: spacing.md, height: 40, borderRadius: radii.pill, backgroundColor: colors.white, ...shadow.card },
   chipActive: { backgroundColor: colors.encre },
   sheet: { backgroundColor: colors.white, borderTopLeftRadius: radii.xl, borderTopRightRadius: radii.xl, padding: spacing.lg, maxHeight: 340 },
   handle: { width: 40, height: 4, borderRadius: 2, backgroundColor: colors.border, alignSelf: 'center', marginBottom: spacing.md },
   selectedHead: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md },
   catIcon: { width: 48, height: 48, borderRadius: radii.md, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
-  closeBtn: { width: 32, height: 32, borderRadius: radii.sm, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
+  closeBtn: { width: 44, height: 44, borderRadius: radii.sm, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
   selectedMeta: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   urgentBadge: { backgroundColor: '#F8E2DA', paddingHorizontal: spacing.sm, paddingVertical: 2, borderRadius: radii.sm },
-  offerBtn: { backgroundColor: colors.vert, borderRadius: radii.md, height: 52, alignItems: 'center', justifyContent: 'center' },
+  offerBtn: { backgroundColor: colors.vertDark, borderRadius: radii.md, height: 52, alignItems: 'center', justifyContent: 'center' },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.md, borderTopWidth: 1, borderTopColor: colors.border },
   rowFirst: { borderTopWidth: 0 },
 });

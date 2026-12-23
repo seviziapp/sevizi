@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Search, Wrench, Check, ArrowRight, CalendarClock } from 'lucide-react-native';
 import { colors, text, radii, spacing } from '../../src/theme/tokens';
+import { useLayout } from '../../src/theme/responsive';
 import { Logo } from '../../src/components/Logo';
 import { Button } from '../../src/components/Button';
 import { supabase } from '../../src/lib/supabase';
@@ -13,6 +14,7 @@ import { tr } from '../../src/i18n';
 type Role = 'client' | 'prestataire';
 
 export default function RoleScreen() {
+  const { inset } = useLayout('form');
   const router = useRouter();
   const [role, setRole] = useState<Role>('client');
   const [loading, setLoading] = useState(false);
@@ -29,7 +31,7 @@ export default function RoleScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
-      <View style={styles.container}>
+      <View style={[styles.container, inset]}>
         <Logo size={56} />
 
         <View style={{ marginTop: spacing.xxl }}>
@@ -100,7 +102,7 @@ function RoleCard({ active, onPress, icon, title, subtitle }: {
   active: boolean; onPress: () => void; icon: React.ReactNode; title: string; subtitle: string;
 }) {
   return (
-    <Pressable
+    <Pressable accessibilityRole="button"
       onPress={onPress}
       style={[styles.roleCard, active && styles.roleCardActive]}
     >
@@ -135,5 +137,5 @@ const styles = StyleSheet.create({
     borderWidth: 1.5, borderColor: colors.border,
     alignItems: 'center', justifyContent: 'center',
   },
-  checkActive: { backgroundColor: colors.vert, borderColor: colors.vert },
+  checkActive: { backgroundColor: colors.vertDark, borderColor: colors.vert },
 });

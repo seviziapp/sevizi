@@ -4,7 +4,8 @@
 // non-tab-bar screen here is a plain file registered with href:null on
 // app/admin/_layout.tsx's <Tabs>.
 import React, { useEffect, useState, useCallback } from 'react';
-import { View, Text, StyleSheet, ScrollView, Pressable, ActivityIndicator, Linking, Platform, Switch, TextInput } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, Pressable, ActivityIndicator, Linking, Platform, TextInput } from 'react-native';
+import { Toggle } from '../../src/components/Toggle';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams, useFocusEffect } from 'expo-router';
 import {
@@ -12,22 +13,23 @@ import {
   Briefcase, Star, Clock, Trash2, ClipboardList,
 } from 'lucide-react-native';
 import { colors, text, radii, spacing, shadow } from '../../src/theme/tokens';
+import { useLayout } from '../../src/theme/responsive';
 import { fetchAdminUserDetail, adminDeleteUser, adminSetThermalPrinter, adminGrantSevigoPlan, adminRevokeSevigoPlan, AdminUserDetail } from '../../src/lib/api';
 import { CATEGORIES } from '../../src/lib/types';
 import { alert } from '../../src/lib/alert';
 
 const STATUS_LABEL: Record<string, { label: string; color: string }> = {
-  ouverte: { label: 'Ouverte', color: colors.soleil },
-  en_cours: { label: 'En cours', color: colors.vert },
-  terminee: { label: 'Terminée', color: colors.vert },
+  ouverte: { label: 'Ouverte', color: colors.soleilDark },
+  en_cours: { label: 'En cours', color: colors.vertDark },
+  terminee: { label: 'Terminée', color: colors.vertDark },
   annulee: { label: 'Annulée', color: colors.textMuted },
 };
 
 const VERIF_LABEL: Record<string, { label: string; color: string }> = {
   none: { label: 'Non vérifié', color: colors.textMuted },
-  pending: { label: 'Vérification en attente', color: colors.soleil },
-  approved: { label: 'Vérifié', color: colors.vert },
-  rejected: { label: 'Vérification rejetée', color: colors.terre },
+  pending: { label: 'Vérification en attente', color: colors.soleilDark },
+  approved: { label: 'Vérifié', color: colors.vertDark },
+  rejected: { label: 'Vérification rejetée', color: colors.terreDark },
 };
 
 function callPhone(phone: string) {
@@ -45,6 +47,7 @@ function mailTo(email: string) {
 }
 
 export default function AdminUserDetailScreen() {
+  const { inset } = useLayout('form');
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
   const [detail, setDetail] = useState<AdminUserDetail | null>(null);
@@ -115,12 +118,12 @@ export default function AdminUserDetailScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      <View style={styles.header}>
-        <Pressable style={[styles.iconBtn, shadow.sm]} onPress={() => router.back()}>
+      <View style={[styles.header, inset]}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Retour" style={[styles.iconBtn, shadow.sm]} onPress={() => router.back()}>
           <ArrowLeft size={22} color={colors.encre} />
         </Pressable>
         <Text style={[text.h2, { color: colors.encre }]}>Détails utilisateur</Text>
-        <View style={{ width: 40 }} />
+        <View style={{ width: 44 }} />
       </View>
 
       {loading ? (
@@ -130,7 +133,7 @@ export default function AdminUserDetailScreen() {
           Utilisateur introuvable.
         </Text>
       ) : (
-        <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+        <ScrollView contentContainerStyle={[styles.scroll, inset]} showsVerticalScrollIndicator={false}>
           {/* Profile card */}
           <View style={[styles.card, shadow.card]}>
             <View style={styles.profileTop}>
@@ -148,7 +151,7 @@ export default function AdminUserDetailScreen() {
                   {detail.verified && (
                     <View style={[styles.roleBadge, { backgroundColor: '#F2FBF6' }]}>
                       <ShieldCheck size={12} color={colors.vert} />
-                      <Text style={[text.label, { color: colors.vert }]}>VÉRIFIÉ</Text>
+                      <Text style={[text.label, { color: colors.vertDark }]}>VÉRIFIÉ</Text>
                     </View>
                   )}
                 </View>
@@ -156,15 +159,15 @@ export default function AdminUserDetailScreen() {
             </View>
 
             <View style={styles.infoList}>
-              <Pressable style={styles.infoRow} onPress={() => callPhone(detail.phone)} disabled={!detail.phone}>
+              <Pressable accessibilityRole="button" style={styles.infoRow} onPress={() => callPhone(detail.phone)} disabled={!detail.phone}>
                 <Phone size={16} color={colors.textMuted} />
-                <Text style={[text.small, { color: detail.phone ? colors.vert : colors.textMuted }]}>
+                <Text style={[text.small, { color: detail.phone ? colors.vertDark : colors.textMuted }]}>
                   {detail.phone || 'Aucun téléphone'}
                 </Text>
               </Pressable>
-              <Pressable style={styles.infoRow} onPress={() => mailTo(detail.email)} disabled={!detail.email}>
+              <Pressable accessibilityRole="button" style={styles.infoRow} onPress={() => mailTo(detail.email)} disabled={!detail.email}>
                 <Mail size={16} color={colors.textMuted} />
-                <Text style={[text.small, { color: detail.email ? colors.vert : colors.textMuted }]}>
+                <Text style={[text.small, { color: detail.email ? colors.vertDark : colors.textMuted }]}>
                   {detail.email || 'Aucun email'}
                 </Text>
               </Pressable>
@@ -196,7 +199,7 @@ export default function AdminUserDetailScreen() {
                 <Briefcase size={18} color={colors.vert} />
                 <Text style={[text.bodyMd, { color: colors.encre, flex: 1 }]}>{detail.provider.name}</Text>
                 <View style={[styles.roleBadge, detail.provider.tier === 'pro' && { backgroundColor: '#FFF8E6' }]}>
-                  <Text style={[text.label, { color: detail.provider.tier === 'pro' ? colors.soleil : colors.textMuted }]}>
+                  <Text style={[text.label, { color: detail.provider.tier === 'pro' ? colors.soleilDark : colors.textMuted }]}>
                     {detail.provider.tier === 'pro' ? 'PRO' : 'GRATUIT'}
                   </Text>
                 </View>
@@ -226,7 +229,7 @@ export default function AdminUserDetailScreen() {
                 <View style={[styles.dot, { backgroundColor: detail.provider.online ? colors.vert : colors.border }]} />
                 <Text style={[text.label, { color: colors.textMuted }]}>{detail.provider.online ? 'En ligne' : 'Hors ligne'}</Text>
                 {detail.provider.verified && (
-                  <Text style={[text.label, { color: colors.vert, marginLeft: spacing.md }]}>· Prestataire vérifié</Text>
+                  <Text style={[text.label, { color: colors.vertDark, marginLeft: spacing.md }]}>· Prestataire vérifié</Text>
                 )}
               </View>
             </View>
@@ -263,8 +266,7 @@ export default function AdminUserDetailScreen() {
               <Text style={[text.bodyMd, { color: colors.encre }]}>Imprimante thermique USB</Text>
               <Text style={[text.small, { color: colors.textMuted }]}>Sèvi Go : impression directe des tickets sur une imprimante Munbyn / ESC-POS.</Text>
             </View>
-            <Switch value={detail.thermalPrinter} onValueChange={toggleThermal} disabled={savingThermal}
-              trackColor={{ false: colors.border, true: colors.vert }} thumbColor={colors.white} />
+            <Toggle label="Imprimante thermique USB" value={detail.thermalPrinter} onChange={toggleThermal} disabled={savingThermal} />
           </View>
 
           {/* Sèvi Go plan: free trial / complimentary plan */}
@@ -277,8 +279,8 @@ export default function AdminUserDetailScreen() {
             </Text>
             <View style={{ flexDirection: 'row', gap: spacing.xs }}>
               {(['starter', 'growth', 'unlimited'] as const).map(p => (
-                <Pressable key={p} onPress={() => setGrantPlan(p)}
-                  style={[styles.planChip, grantPlan === p && { backgroundColor: colors.vert, borderColor: colors.vert }]}>
+                <Pressable accessibilityRole="button" key={p} onPress={() => setGrantPlan(p)}
+                  style={[styles.planChip, grantPlan === p && { backgroundColor: colors.vertDark, borderColor: colors.vertDark }]}>
                   <Text style={[text.small, { color: grantPlan === p ? colors.white : colors.encre }]}>{p.charAt(0).toUpperCase() + p.slice(1)}</Text>
                 </Pressable>
               ))}
@@ -287,26 +289,26 @@ export default function AdminUserDetailScreen() {
               <TextInput value={grantDays} onChangeText={t => setGrantDays(t.replace(/[^0-9]/g, ''))} keyboardType="number-pad"
                 style={styles.daysInput} placeholder="30" />
               <Text style={[text.small, { color: colors.textMuted }]}>jours</Text>
-              <Pressable style={[styles.grantBtn, granting && { opacity: 0.5 }]} onPress={() => grant(false)} disabled={granting}>
+              <Pressable accessibilityRole="button" style={[styles.grantBtn, granting && { opacity: 0.5 }]} onPress={() => grant(false)} disabled={granting}>
                 <Text style={[text.bodyMd, { color: colors.white }]}>Offrir</Text>
               </Pressable>
             </View>
             <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-              <Pressable style={[styles.ghostBtn, granting && { opacity: 0.5 }]} onPress={() => grant(true)} disabled={granting}>
+              <Pressable accessibilityRole="button" style={[styles.ghostBtn, granting && { opacity: 0.5 }]} onPress={() => grant(true)} disabled={granting}>
                 <Text style={[text.small, { color: colors.encre }]}>Offrir sans date de fin</Text>
               </Pressable>
               {detail.sevigoPlan && detail.sevigoPlan.planId !== 'payg' && (
-                <Pressable style={[styles.ghostBtn, { borderColor: colors.terre }, granting && { opacity: 0.5 }]} onPress={revoke} disabled={granting}>
-                  <Text style={[text.small, { color: colors.terre }]}>Retirer la formule</Text>
+                <Pressable accessibilityRole="button" style={[styles.ghostBtn, { borderColor: colors.terre }, granting && { opacity: 0.5 }]} onPress={revoke} disabled={granting}>
+                  <Text style={[text.small, { color: colors.terreDark }]}>Retirer la formule</Text>
                 </Pressable>
               )}
             </View>
           </View>
 
           {/* Danger zone */}
-          <Pressable style={styles.deleteBtn} onPress={confirmDelete} disabled={deleting}>
+          <Pressable accessibilityRole="button" style={styles.deleteBtn} onPress={confirmDelete} disabled={deleting}>
             {deleting ? <ActivityIndicator size="small" color={colors.terre} /> : <Trash2 size={18} color={colors.terre} />}
-            <Text style={[text.bodyMd, { color: colors.terre }]}>
+            <Text style={[text.bodyMd, { color: colors.terreDark }]}>
               {deleting ? 'Suppression en cours…' : 'Supprimer ce compte'}
             </Text>
           </Pressable>
@@ -319,7 +321,7 @@ export default function AdminUserDetailScreen() {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.creme },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
-  iconBtn: { width: 40, height: 40, borderRadius: radii.md, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' },
+  iconBtn: { width: 44, height: 44, borderRadius: radii.md, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' },
   scroll: { padding: spacing.xl, paddingTop: 0, gap: spacing.md, paddingBottom: spacing.xxxl },
   card: { backgroundColor: colors.white, borderRadius: radii.lg, padding: spacing.lg, borderWidth: 1, borderColor: colors.border },
   profileTop: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
@@ -328,15 +330,15 @@ const styles = StyleSheet.create({
   badgeRow: { flexDirection: 'row', gap: spacing.xs, marginTop: 6 },
   roleBadge: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: spacing.sm, paddingVertical: 3, borderRadius: radii.sm, backgroundColor: colors.surface },
   infoList: { marginTop: spacing.lg, gap: spacing.sm, borderTopWidth: 1, borderTopColor: 'rgba(6,41,31,0.05)', paddingTop: spacing.md },
-  infoRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  infoRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 32 },
   sectionHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   statsRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg, marginTop: spacing.md },
   statItem: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   dot: { width: 8, height: 8, borderRadius: 4 },
   reqRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingTop: spacing.md, marginTop: spacing.sm, borderTopWidth: 1, borderTopColor: 'rgba(6,41,31,0.05)' },
-  planChip: { paddingHorizontal: spacing.md, paddingVertical: 6, borderRadius: radii.pill, borderWidth: 1, borderColor: colors.border },
+  planChip: { paddingHorizontal: spacing.md, minHeight: 40, justifyContent: 'center', borderRadius: radii.pill, borderWidth: 1, borderColor: colors.border },
   daysInput: { width: 72, height: 40, borderRadius: radii.md, borderWidth: 1, borderColor: colors.border, paddingHorizontal: spacing.md, color: colors.encre },
-  grantBtn: { marginLeft: 'auto', height: 40, paddingHorizontal: spacing.xl, borderRadius: radii.md, backgroundColor: colors.vert, alignItems: 'center', justifyContent: 'center' },
+  grantBtn: { marginLeft: 'auto', height: 40, paddingHorizontal: spacing.xl, borderRadius: radii.md, backgroundColor: colors.vertDark, alignItems: 'center', justifyContent: 'center' },
   ghostBtn: { paddingHorizontal: spacing.md, height: 36, borderRadius: radii.md, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
   deleteBtn: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm,

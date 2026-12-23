@@ -37,7 +37,7 @@ export function Button({
       ) : (
         <View style={styles.row}>
           {icon}
-          <Text style={[text.bodyMd, { color: v.fg }]}>{label}</Text>
+          <Text style={[text.bodyMd, { color: v.fg, flexShrink: 1, textAlign: 'center' }]}>{label}</Text>
         </View>
       )}
     </Pressable>
@@ -45,15 +45,16 @@ export function Button({
 }
 
 const VARIANTS: Record<Variant, { bg: string; fg: string; border: string }> = {
-  primary: { bg: colors.vert, fg: colors.white, border: colors.vert },
+  primary: { bg: colors.vertDark, fg: colors.white, border: colors.vertDark },
   secondary: { bg: colors.surface, fg: colors.encre, border: colors.surface },
   ghost: { bg: 'transparent', fg: colors.encre, border: colors.border },
-  danger: { bg: 'transparent', fg: colors.terre, border: colors.terre },
+  danger: { bg: 'transparent', fg: colors.terreDark, border: colors.terre },
 };
 
 const styles = StyleSheet.create({
   base: {
-    height: 52,
+    minHeight: 52,
+    paddingVertical: spacing.sm,
     borderRadius: radii.md,
     borderWidth: 1,
     alignItems: 'center',

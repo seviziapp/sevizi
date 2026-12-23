@@ -10,6 +10,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { ArrowLeft, Users, Shield, ShieldCheck, Plus, X, Copy, Trash2 } from 'lucide-react-native';
 import { colors, text, radii, spacing, shadow } from '../../src/theme/tokens';
+import { useLayout } from '../../src/theme/responsive';
 import { Button } from '../../src/components/Button';
 import { alert } from '../../src/lib/alert';
 import { fetchMyProfile, fetchAdminTeam, createAdmin, promoteToSuperAdmin, demoteFromSuperAdmin, revokeAdmin, AdminTeamMember } from '../../src/lib/api';
@@ -22,6 +23,7 @@ function genTempPassword(): string {
 }
 
 export default function AdminTeam() {
+  const { inset } = useLayout('list');
   const router = useRouter();
   const [access, setAccess] = useState<'checking' | 'ok' | 'denied'>('checking');
   const [team, setTeam] = useState<AdminTeamMember[]>([]);
@@ -103,12 +105,12 @@ export default function AdminTeam() {
   if (access === 'denied') {
     return (
       <SafeAreaView style={styles.safe} edges={['top']}>
-        <View style={styles.header}>
-          <Pressable style={[styles.back, shadow.sm]} onPress={() => router.back()}>
+        <View style={[styles.header, inset]}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Retour" style={[styles.back, shadow.sm]} onPress={() => router.back()}>
             <ArrowLeft size={22} color={colors.encre} />
           </Pressable>
           <Text style={[text.h2, { color: colors.encre }]}>Équipe admin</Text>
-          <View style={{ width: 40 }} />
+          <View style={{ width: 44 }} />
         </View>
         <Text style={[text.small, { color: colors.textMuted, textAlign: 'center', marginTop: 40 }]}>
           Réservé aux super admins.
@@ -119,17 +121,17 @@ export default function AdminTeam() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      <View style={styles.header}>
-        <Pressable style={[styles.back, shadow.sm]} onPress={() => router.back()}>
+      <View style={[styles.header, inset]}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Retour" style={[styles.back, shadow.sm]} onPress={() => router.back()}>
           <ArrowLeft size={22} color={colors.encre} />
         </Pressable>
         <Text style={[text.h2, { color: colors.encre }]}>Équipe admin</Text>
-        <Pressable style={[styles.back, shadow.sm]} onPress={() => setShowForm(v => !v)}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Fermer" style={[styles.back, shadow.sm]} onPress={() => setShowForm(v => !v)}>
           {showForm ? <X size={20} color={colors.encre} /> : <Plus size={20} color={colors.encre} />}
         </Pressable>
       </View>
 
-      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={[styles.scroll, inset]} showsVerticalScrollIndicator={false}>
         {lastCreated && (
           <View style={[styles.card, { borderColor: colors.vert, backgroundColor: '#F2FBF6' }]}>
             <Text style={[text.bodyMd, { color: colors.encre }]}>Compte créé</Text>
@@ -142,8 +144,8 @@ export default function AdminTeam() {
             <View style={styles.credRow}>
               <Text style={[text.small, { color: colors.encre }]}>Mot de passe : {lastCreated.password}</Text>
             </View>
-            <Pressable onPress={() => setLastCreated(null)} style={{ marginTop: spacing.sm }}>
-              <Text style={[text.label, { color: colors.vert }]}>OK, compris</Text>
+            <Pressable accessibilityRole="button" onPress={() => setLastCreated(null)} style={{ marginTop: spacing.sm }}>
+              <Text style={[text.label, { color: colors.vertDark }]}>OK, compris</Text>
             </Pressable>
           </View>
         )}
@@ -179,7 +181,7 @@ export default function AdminTeam() {
                 onChangeText={setTempPw}
                 autoCapitalize="none"
               />
-              <Pressable style={styles.pwRegen} onPress={() => setTempPw(genTempPassword())}>
+              <Pressable accessibilityRole="button" accessibilityLabel="Copier" style={styles.pwRegen} onPress={() => setTempPw(genTempPassword())}>
                 <Copy size={16} color={colors.encre} />
               </Pressable>
             </View>
@@ -195,21 +197,21 @@ export default function AdminTeam() {
           <Text style={[text.small, { color: colors.textMuted, textAlign: 'center', marginTop: 40 }]}>Aucun admin.</Text>
         ) : (
           team.map(m => (
-            <View key={m.id} style={[styles.card, shadow.card, { flexDirection: 'row', alignItems: 'center', gap: spacing.md }]}>
+            <View key={m.id} style={[styles.card, shadow.card, { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.md }]}>
               <View style={[styles.avatar, m.isSuperAdmin && styles.avatarSuper]}>
                 {m.isSuperAdmin ? <ShieldCheck size={20} color={colors.white} /> : <Shield size={20} color={colors.white} />}
               </View>
-              <View style={{ flex: 1 }}>
+              <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 180 }}>
                 <Text style={[text.bodyMd, { color: colors.encre }]}>{m.fullName}</Text>
                 <Text style={[text.small, { color: colors.textMuted }]}>{m.email}</Text>
-                <Text style={[text.label, { color: m.isSuperAdmin ? colors.vert : colors.textMuted }]}>
+                <Text style={[text.label, { color: m.isSuperAdmin ? colors.vertDark : colors.textMuted }]}>
                   {m.isSuperAdmin ? 'SUPER ADMIN' : 'ADMIN'}{m.forcePasswordChange ? ' · en attente de connexion' : ''}
                 </Text>
               </View>
-              <Pressable style={styles.iconBtn} onPress={() => toggleSuperAdmin(m)}>
-                <Text style={[text.label, { color: colors.vert }]}>{m.isSuperAdmin ? 'Rétrograder' : 'Promouvoir'}</Text>
+              <Pressable accessibilityRole="button" style={styles.iconBtn} onPress={() => toggleSuperAdmin(m)}>
+                <Text style={[text.label, { color: colors.vertDark }]}>{m.isSuperAdmin ? 'Rétrograder' : 'Promouvoir'}</Text>
               </Pressable>
-              <Pressable style={styles.iconBtn} onPress={() => confirmRevoke(m)}>
+              <Pressable accessibilityRole="button" accessibilityLabel="Supprimer" style={styles.iconBtn} onPress={() => confirmRevoke(m)}>
                 <Trash2 size={18} color={colors.terre} />
               </Pressable>
             </View>
@@ -223,7 +225,7 @@ export default function AdminTeam() {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.creme },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
-  back: { width: 40, height: 40, borderRadius: radii.md, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' },
+  back: { width: 44, height: 44, borderRadius: radii.md, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' },
   scroll: { padding: spacing.xl, paddingTop: 0, gap: spacing.md, paddingBottom: spacing.xxxl },
   card: { backgroundColor: colors.white, borderRadius: radii.lg, padding: spacing.lg, borderWidth: 1, borderColor: colors.border },
   input: {
@@ -232,9 +234,9 @@ const styles = StyleSheet.create({
   },
   pwRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   pwRegen: { width: 48, height: 48, borderRadius: radii.md, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
-  error: { color: colors.terre, fontSize: 14, marginTop: spacing.sm },
+  error: { color: colors.terreDark, fontSize: 14, marginTop: spacing.sm },
   credRow: { marginTop: spacing.xs },
   avatar: { width: 44, height: 44, borderRadius: radii.md, backgroundColor: colors.textMuted, alignItems: 'center', justifyContent: 'center' },
   avatarSuper: { backgroundColor: colors.vert },
-  iconBtn: { paddingHorizontal: spacing.sm, paddingVertical: spacing.sm },
+  iconBtn: { minWidth: 44, minHeight: 44, paddingHorizontal: spacing.sm, alignItems: 'center', justifyContent: 'center' },
 });

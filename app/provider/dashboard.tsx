@@ -1,10 +1,12 @@
 import React, { useEffect, useState, useCallback, useRef } from 'react';
-import { View, Text, StyleSheet, ScrollView, Pressable, Switch } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, Pressable } from 'react-native';
+import { Toggle } from '../../src/components/Toggle';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { Bell, TrendingUp, Star, Briefcase, Zap, ChevronRight, Crown, ArrowLeftRight } from 'lucide-react-native';
 import { CategoryIcon } from '../../src/components/CategoryIcon';
-import { colors, text, radii, spacing, shadow } from '../../src/theme/tokens';
+import { colors, text, radii, spacing, shadow, tapArea } from '../../src/theme/tokens';
+import { useLayout, Grid } from '../../src/theme/responsive';
 import { Logo } from '../../src/components/Logo';
 import { fetchProviderStats, fetchNearbyRequests, toggleOnline, fetchMyProviderProfile, fetchCurrentJob, fetchNotifications, resolveMyLocation, LOME, fetchClientAccessStatus, formatOpeningDate } from '../../src/lib/api';
 import type { ProviderStats, ServiceRequest, GeoPoint } from '../../src/lib/types';
@@ -15,6 +17,7 @@ import { reportError } from '../../src/lib/reportError';
 
 import { tr, locale } from '../../src/i18n';
 export default function ProviderDashboard() {
+  const { inset, isPhone } = useLayout('list');
   const router = useRouter();
   const [stats, setStats] = useState<ProviderStats | null>(null);
   const [requests, setRequests] = useState<ServiceRequest[]>([]);
@@ -66,28 +69,28 @@ export default function ProviderDashboard() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={[styles.scroll, inset]} showsVerticalScrollIndicator={false}>
         {/* Header */}
         <View style={styles.header}>
           <View style={styles.logoRow}>
-            <Logo size={36} />
-            <View>
+            {isPhone && clientsClosed && <Logo size={36} />}
+            <View style={{ flexShrink: 1 }}>
               <Text style={[text.small, { color: colors.textMuted }]}>{tr('Bienvenue,')}</Text>
-              <Text style={[text.bodyMd, { color: colors.encre }]}>{providerName || tr('Mon tableau de bord')}</Text>
+              <Text style={[text.bodyMd, { color: colors.encre }]} numberOfLines={1}>{providerName || tr('Mon tableau de bord')}</Text>
             </View>
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
             {!clientsClosed && (
-              <Pressable style={styles.switchPill} onPress={() => router.push('/client/home' as any)}>
+              <Pressable accessibilityRole="button" style={styles.switchPill} onPress={() => router.push('/client/home' as any)}>
                 <ArrowLeftRight size={14} color={colors.vert} />
-                <Text style={[text.label, { color: colors.vert }]}>{tr('Mode client')}</Text>
+                <Text style={[text.small, { color: colors.vertDark }]}>{tr('Mode client')}</Text>
               </Pressable>
             )}
-            <Pressable style={styles.bell} onPress={() => router.push('/client/notifications' as any)}>
+            <Pressable accessibilityRole="button" accessibilityLabel={unread > 0 ? tr('Notifications : {n} non lues', { n: unread }) : tr('Notifications')} style={styles.bell} onPress={() => router.push('/provider/notifications' as any)}>
               <Bell size={20} color={colors.encre} />
               {unread > 0 && (
                 <View style={styles.badge}>
-                  <Text style={[text.label, { color: colors.white, fontSize: 9 }]}>{unread}</Text>
+                  <Text style={[text.label, { color: colors.white, fontSize: 11, lineHeight: 15 }]}>{unread}</Text>
                 </View>
               )}
             </Pressable>
@@ -104,7 +107,7 @@ export default function ProviderDashboard() {
 
         {/* Online toggle */}
         <View style={[styles.toggleCard, online ? styles.toggleOnline : styles.toggleOffline]}>
-          <View>
+          <View style={{ flex: 1 }}>
             <Text style={[text.h3, { color: online ? colors.encre : colors.textMuted }]}>
               {online ? tr('Disponible') : tr('Hors ligne')}
             </Text>
@@ -112,12 +115,7 @@ export default function ProviderDashboard() {
               {online ? tr('Vous recevez des demandes à proximité') : tr('Activez pour recevoir des demandes')}
             </Text>
           </View>
-          <Switch
-            value={online}
-            onValueChange={handleToggle}
-            trackColor={{ false: colors.border, true: colors.vert }}
-            thumbColor={colors.white}
-          />
+          <Toggle label={tr('Disponible')} value={online} onChange={handleToggle} />
         </View>
 
         {/* Stats grid */}
@@ -135,10 +133,10 @@ export default function ProviderDashboard() {
           <View style={styles.earningsBanner}>
             <View>
               <Text style={[text.small, { color: colors.textMutedDark }]}>{tr('Revenus ce mois')}</Text>
-              <Text style={[text.data, { color: colors.creme, fontSize: 24, marginTop: 2 }]}>
+              <Text style={[text.data, { color: colors.creme, fontSize: 24, lineHeight: 29, marginTop: 2 }]}>
                 {stats.earnings.toLocaleString(locale())} {tr('F')}</Text>
             </View>
-            <Pressable style={styles.walletBtn} onPress={() => router.push('/provider/earnings')}>
+            <Pressable accessibilityRole="button" style={[styles.walletBtn, tapArea]} onPress={() => router.push('/provider/earnings')}>
               <Text style={[text.small, { color: colors.vert }]}>{tr('Voir le détail')}</Text>
               <ChevronRight size={16} color={colors.vert} />
             </Pressable>
@@ -148,7 +146,7 @@ export default function ProviderDashboard() {
         {/* Upgrade tease — only for free-tier providers, with a concrete
             savings number so it's not just a generic ad. */}
         {!isPro && stats && (
-          <Pressable style={styles.upsellBanner} onPress={() => router.push('/provider/upgrade')}>
+          <Pressable accessibilityRole="button" style={styles.upsellBanner} onPress={() => router.push('/provider/upgrade')}>
             <View style={styles.upsellIcon}>
               <Crown size={20} color={colors.encre} fill={colors.soleil} />
             </View>
@@ -164,7 +162,7 @@ export default function ProviderDashboard() {
 
         {/* Active job banner — only shown when there's an active job */}
         {activeJob && (
-          <Pressable style={styles.activeJobBanner} onPress={() => router.push('/provider/active-job')}>
+          <Pressable accessibilityRole="button" style={styles.activeJobBanner} onPress={() => router.push('/provider/active-job')}>
             <View style={styles.activeJobDot} />
             <View style={{ flex: 1 }}>
               <Text style={[text.bodyMd, { color: colors.creme }]}>{tr('Mission en cours')}</Text>
@@ -179,15 +177,18 @@ export default function ProviderDashboard() {
         {/* Nearby requests */}
         <View style={styles.sectionHead}>
           <Text style={[text.h3, { color: colors.encre }]}>{tr('Demandes proches')}</Text>
-          <Pressable onPress={() => router.push('/provider/requests')}>
-            <Text style={[text.small, { color: colors.vert }]}>{tr('Tout voir')}</Text>
+          <Pressable accessibilityRole="button" style={tapArea} onPress={() => router.push('/provider/requests')}>
+            <Text style={[text.small, { color: colors.vertDark }]}>{tr('Tout voir')}</Text>
           </Pressable>
         </View>
-        <View style={{ gap: spacing.md }}>
+        <Grid>
           {requests.map(r => (
             <RequestRow key={r.id} req={r} onPress={() => router.push({ pathname: '/provider/send-offer', params: { requestId: r.id } })} />
           ))}
-        </View>
+        </Grid>
+        {requests.length === 0 && (
+          <Text style={[text.body, { color: colors.textMuted, textAlign: 'center', paddingVertical: spacing.xl }]}>{tr("Aucune demande dans votre zone pour l'instant.")}</Text>
+        )}
       </ScrollView>
     </SafeAreaView>
   );
@@ -197,7 +198,7 @@ function StatCard({ icon, value, label }: { icon: React.ReactNode; value: string
   return (
     <View style={[styles.statCard, shadow.card]}>
       <View style={styles.statIcon}>{icon}</View>
-      <Text style={[text.data, { color: colors.encre, fontSize: 22, marginTop: spacing.sm }]}>{value}</Text>
+      <Text style={[text.data, { color: colors.encre, fontSize: 22, lineHeight: 26, marginTop: spacing.sm }]}>{value}</Text>
       <Text style={[text.label, { color: colors.textMuted, marginTop: 2 }]}>{label.toUpperCase()}</Text>
     </View>
   );
@@ -207,7 +208,7 @@ function RequestRow({ req, onPress }: { req: ServiceRequest; onPress: () => void
   const cat = CATEGORIES.find(c => c.key === req.category);
   const ago = timeAgo(req.createdAt);
   return (
-    <Pressable style={[styles.reqRow, shadow.card]} onPress={onPress}>
+    <Pressable accessibilityRole="button" style={[styles.reqRow, shadow.card]} onPress={onPress}>
       <View style={styles.catEmoji}>
         <CategoryIcon category={req.category} size={18} />
       </View>
@@ -215,7 +216,7 @@ function RequestRow({ req, onPress }: { req: ServiceRequest; onPress: () => void
         <View style={styles.reqTop}>
           <Text style={[text.bodyMd, { color: colors.encre }]} numberOfLines={1}>{req.description}</Text>
           {req.urgent && (
-            <View style={styles.urgentTag}><Text style={[text.label, { color: colors.terre }]}>{tr('URGENT')}</Text></View>
+            <View style={styles.urgentTag}><Text style={[text.label, { color: colors.terreDark }]}>{tr('URGENT')}</Text></View>
           )}
         </View>
         <Text style={[text.small, { color: colors.textMuted }]}>{req.locationLabel} · {ago}</Text>
@@ -229,8 +230,8 @@ const styles = StyleSheet.create({
   launchBanner: { backgroundColor: colors.surface, borderRadius: radii.md, padding: spacing.md, gap: 2, marginBottom: spacing.md },
   safe: { flex: 1, backgroundColor: colors.creme },
   scroll: { padding: spacing.xl, paddingBottom: spacing.xxxl, gap: spacing.lg },
-  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  logoRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm },
+  logoRow: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   bell: { width: 44, height: 44, borderRadius: radii.md, backgroundColor: colors.white, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
   switchPill: {
     flexDirection: 'row', alignItems: 'center', gap: 6,
@@ -242,7 +243,7 @@ const styles = StyleSheet.create({
   toggleOnline: { borderColor: colors.vert, backgroundColor: '#F2FBF6' },
   toggleOffline: { borderColor: colors.border, backgroundColor: colors.white },
   statsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
-  statCard: { flex: 1, minWidth: '44%', backgroundColor: colors.white, borderRadius: radii.lg, padding: spacing.lg, borderWidth: 1, borderColor: colors.border },
+  statCard: { flex: 1, minWidth: 140, backgroundColor: colors.white, borderRadius: radii.lg, padding: spacing.lg, borderWidth: 1, borderColor: colors.border },
   statIcon: { width: 40, height: 40, borderRadius: radii.md, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
   earningsBanner: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: colors.encre, borderRadius: radii.lg, padding: spacing.lg },
   walletBtn: { flexDirection: 'row', alignItems: 'center', gap: 4 },

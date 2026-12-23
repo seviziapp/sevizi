@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { ArrowLeft, Mail, Lock, ShieldCheck, ShieldAlert, Clock, Upload, Check, ChevronRight, Trash2 } from 'lucide-react-native';
 import { colors, text, radii, spacing, shadow } from '../../src/theme/tokens';
+import { useLayout } from '../../src/theme/responsive';
 import { Button } from '../../src/components/Button';
 import { supabase } from '../../src/lib/supabase';
 import { alert } from '../../src/lib/alert';
@@ -13,6 +14,7 @@ import { reportError } from '../../src/lib/reportError';
 
 import { tr } from '../../src/i18n';
 export default function Security() {
+  const { inset } = useLayout('form');
   const router = useRouter();
   const [email, setEmail] = useState('');
   const [loading, setLoading] = useState(true);
@@ -94,18 +96,18 @@ export default function Security() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      <View style={styles.header}>
-        <Pressable style={[styles.back, shadow.sm]} onPress={() => router.back()}>
+      <View style={[styles.header, inset]}>
+        <Pressable accessibilityRole="button" accessibilityLabel={tr('Retour')} style={[styles.back, shadow.sm]} onPress={() => router.back()}>
           <ArrowLeft size={22} color={colors.encre} />
         </Pressable>
         <Text style={[text.h2, { color: colors.encre }]}>{tr('Sécurité & confiance')}</Text>
-        <View style={{ width: 40 }} />
+        <View style={{ width: 44 }} />
       </View>
 
       {loading ? (
         <ActivityIndicator color={colors.vert} style={{ marginTop: 60 }} />
       ) : (
-        <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+        <ScrollView contentContainerStyle={[styles.scroll, inset]} showsVerticalScrollIndicator={false}>
           {/* Verification status */}
           {verified || status === 'approved' ? (
             <View style={[styles.statusCard, { borderColor: colors.vert }]}>
@@ -139,11 +141,11 @@ export default function Security() {
           {!verified && status !== 'pending' && status !== 'approved' && (
             <View style={{ marginTop: spacing.lg }}>
               <Text style={[text.label, { color: colors.textMuted, marginBottom: spacing.sm }]}>{tr("PIÈCE D'IDENTITÉ")}</Text>
-              <Pressable style={[styles.uploadRow, idDoc && styles.uploadDone]} onPress={uploadId} disabled={uploading}>
+              <Pressable accessibilityRole="button" style={[styles.uploadRow, idDoc && styles.uploadDone]} onPress={uploadId} disabled={uploading}>
                 {uploading ? <ActivityIndicator size="small" color={colors.vert} />
                   : idDoc ? <Check size={20} color={colors.vert} />
                   : <Upload size={20} color={colors.textMuted} />}
-                <Text style={[text.small, { color: idDoc ? colors.vert : colors.encre, flex: 1 }]} numberOfLines={1}>
+                <Text style={[text.small, { color: idDoc ? colors.vertDark : colors.encre, flex: 1 }]} numberOfLines={1}>
                   {idDoc?.name ?? tr("Téléverser une pièce d'identité (CNI, passeport)")}
                 </Text>
               </Pressable>
@@ -163,7 +165,7 @@ export default function Security() {
                 <Text style={[text.small, { color: colors.textMuted }]}>{email || '—'}</Text>
               </View>
             </View>
-            <Pressable style={[styles.row, styles.rowBorder]} onPress={sendPasswordReset} disabled={resetting}>
+            <Pressable accessibilityRole="button" style={[styles.row, styles.rowBorder]} onPress={sendPasswordReset} disabled={resetting}>
               <Lock size={20} color={colors.encre} />
               <Text style={[text.bodyMd, { color: colors.encre, flex: 1 }]}>
                 {resetting ? tr('Envoi en cours…') : tr('Changer le mot de passe')}
@@ -175,9 +177,9 @@ export default function Security() {
           {/* Danger */}
           <Text style={[text.label, { color: colors.textMuted, marginTop: spacing.xl, marginBottom: spacing.sm }]}>{tr('ZONE SENSIBLE')}</Text>
           <View style={styles.list}>
-            <Pressable style={styles.row} onPress={confirmDeleteAccount} disabled={deleting}>
+            <Pressable accessibilityRole="button" style={styles.row} onPress={confirmDeleteAccount} disabled={deleting}>
               {deleting ? <ActivityIndicator size="small" color={colors.terre} /> : <Trash2 size={20} color={colors.terre} />}
-              <Text style={[text.bodyMd, { color: colors.terre, flex: 1 }]}>
+              <Text style={[text.bodyMd, { color: colors.terreDark, flex: 1 }]}>
                 {deleting ? tr('Suppression en cours…') : tr('Supprimer mon compte')}
               </Text>
               <ChevronRight size={18} color={colors.terre} />
@@ -192,7 +194,7 @@ export default function Security() {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.creme },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
-  back: { width: 40, height: 40, borderRadius: radii.md, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' },
+  back: { width: 44, height: 44, borderRadius: radii.md, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' },
   scroll: { padding: spacing.xl, paddingBottom: spacing.xxxl },
   statusCard: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: colors.white, borderRadius: radii.xl, padding: spacing.lg, borderWidth: 1.5, ...shadow.sm },
   uploadRow: {
@@ -204,5 +206,5 @@ const styles = StyleSheet.create({
   list: { backgroundColor: colors.white, borderRadius: radii.xl, borderWidth: 1, borderColor: 'rgba(6,41,31,0.05)', overflow: 'hidden', ...shadow.sm },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.lg },
   rowBorder: { borderTopWidth: 1, borderTopColor: 'rgba(6,41,31,0.05)' },
-  error: { color: colors.terre, fontSize: 14, marginTop: spacing.sm },
+  error: { color: colors.terreDark, fontSize: 14, marginTop: spacing.sm },
 });

@@ -3,7 +3,8 @@ import { View, Text, StyleSheet, ScrollView, Pressable, TextInput, ActivityIndic
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { ArrowLeft, Plus, Trash2, Pencil, X, ImagePlus } from 'lucide-react-native';
-import { colors, text, radii, spacing, shadow } from '../../src/theme/tokens';
+import { colors, text, radii, spacing, shadow, tapArea } from '../../src/theme/tokens';
+import { useLayout, Grid } from '../../src/theme/responsive';
 import { Button } from '../../src/components/Button';
 import { pickFile } from '../../src/lib/pickFile';
 import { fetchMyServices, saveService, deleteService, uploadDocument } from '../../src/lib/api';
@@ -11,6 +12,7 @@ import type { ProviderService } from '../../src/lib/types';
 
 import { tr } from '../../src/i18n';
 export default function ProviderServices() {
+  const { inset } = useLayout('list');
   const router = useRouter();
   const [services, setServices] = useState<ProviderService[]>([]);
   const [loading, setLoading] = useState(true);
@@ -114,12 +116,12 @@ export default function ProviderServices() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      <View style={styles.header}>
-        <Pressable style={styles.back} onPress={() => router.back()}>
+      <View style={[styles.header, inset]}>
+        <Pressable accessibilityRole="button" accessibilityLabel={tr('Retour')} style={styles.back} onPress={() => router.back()}>
           <ArrowLeft size={22} color={colors.encre} />
         </Pressable>
         <Text style={[text.h2, { color: colors.encre }]}>{tr('Mes services & tarifs')}</Text>
-        <Pressable style={styles.back} onPress={openNew}>
+        <Pressable accessibilityRole="button" accessibilityLabel={tr('Ajouter')} style={styles.back} onPress={openNew}>
           <Plus size={22} color={colors.vert} />
         </Pressable>
       </View>
@@ -129,12 +131,12 @@ export default function ProviderServices() {
       {loading ? (
         <ActivityIndicator color={colors.vert} style={{ marginTop: 60 }} />
       ) : (
-        <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+        <ScrollView contentContainerStyle={[styles.scroll, inset]} showsVerticalScrollIndicator={false}>
           {services.length === 0 && (
             <Text style={[text.body, { color: colors.textMuted, textAlign: 'center', marginTop: 40 }]}>
               {tr('Aucun service pour l\'instant. Ajoutez votre premier service (ex : "Coupe homme", 30 min, 2500 F).')}</Text>
           )}
-          {services.map(s => (
+          <Grid>{services.map(s => (
             <View key={s.id} style={[styles.card, shadow.card]}>
               {s.photoUrl ? (
                 <Image source={{ uri: s.photoUrl }} style={styles.thumb} resizeMode="cover" />
@@ -149,14 +151,14 @@ export default function ProviderServices() {
                   {s.durationMinutes} {tr('min ·')} {s.price.toLocaleString()} {tr('F')}{s.depositAmount > 0 ? tr(' · Acompte {v0} F', { v0: s.depositAmount.toLocaleString() }) : ''}
                 </Text>
               </View>
-              <Pressable style={styles.iconBtn} onPress={() => openEdit(s)}>
+              <Pressable accessibilityRole="button" accessibilityLabel={tr('Modifier')} style={styles.iconBtn} onPress={() => openEdit(s)}>
                 <Pencil size={18} color={colors.encre} />
               </Pressable>
-              <Pressable style={styles.iconBtn} onPress={() => onDelete(s)}>
+              <Pressable accessibilityRole="button" accessibilityLabel={tr('Supprimer')} style={styles.iconBtn} onPress={() => onDelete(s)}>
                 <Trash2 size={18} color={colors.terre} />
               </Pressable>
             </View>
-          ))}
+          ))}</Grid>
         </ScrollView>
       )}
 
@@ -165,10 +167,10 @@ export default function ProviderServices() {
           <View style={[styles.modal, shadow.card]}>
             <View style={styles.modalHead}>
               <Text style={[text.h3, { color: colors.encre }]}>{editing ? tr('Modifier le service') : tr('Nouveau service')}</Text>
-              <Pressable onPress={() => setShowForm(false)}><X size={22} color={colors.encre} /></Pressable>
+              <Pressable accessibilityRole="button" accessibilityLabel={tr('Fermer')} onPress={() => setShowForm(false)}><X size={22} color={colors.encre} /></Pressable>
             </View>
             <Text style={[text.label, { color: colors.textMuted }]}>{tr('PHOTO (OPTIONNELLE)')}</Text>
-            <Pressable style={styles.photoPicker} onPress={addPhoto} disabled={uploadingPhoto}>
+            <Pressable accessibilityRole="button" style={styles.photoPicker} onPress={addPhoto} disabled={uploadingPhoto}>
               {uploadingPhoto ? (
                 <ActivityIndicator color={colors.vert} />
               ) : photoUrl ? (
@@ -181,8 +183,8 @@ export default function ProviderServices() {
               )}
             </Pressable>
             {!!photoUrl && !uploadingPhoto && (
-              <Pressable onPress={() => setPhotoUrl(undefined)}>
-                <Text style={[text.small, { color: colors.terre, marginBottom: spacing.md }]}>{tr('Retirer la photo')}</Text>
+              <Pressable accessibilityRole="button" style={tapArea} onPress={() => setPhotoUrl(undefined)}>
+                <Text style={[text.small, { color: colors.terreDark, marginBottom: spacing.md }]}>{tr('Retirer la photo')}</Text>
               </Pressable>
             )}
 
@@ -192,7 +194,7 @@ export default function ProviderServices() {
             <TextInput style={styles.input} value={duration} onChangeText={setDuration} keyboardType="number-pad" placeholder="30" placeholderTextColor={colors.textMuted} />
             <Text style={[text.label, { color: colors.textMuted }]}>{tr('PRIX (FCFA)')}</Text>
             <TextInput style={styles.input} value={price} onChangeText={setPrice} keyboardType="number-pad" placeholder="2500" placeholderTextColor={colors.textMuted} />
-            <Text style={[text.label, { color: colors.textMuted }]}>{tr('ACOMPTE À LA RÉSERVATION (FCFA, OPTIONNEL)')}</Text>
+            <Text style={[text.caption, { color: colors.textMuted }]}>{tr('ACOMPTE À LA RÉSERVATION (FCFA, OPTIONNEL)')}</Text>
             <TextInput style={styles.input} value={deposit} onChangeText={setDeposit} keyboardType="number-pad" placeholder="0" placeholderTextColor={colors.textMuted} />
             <Text style={[text.small, { color: colors.textMuted, marginBottom: spacing.md }]}>
               {tr('Un acompte réduit les rendez-vous manqués — le client le paie en ligne pour confirmer, et il est déduit du prix final.')}</Text>
@@ -208,10 +210,10 @@ export default function ProviderServices() {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.creme },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
-  back: { width: 40, height: 40, borderRadius: radii.md, backgroundColor: colors.white, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
+  back: { width: 44, height: 44, borderRadius: radii.md, backgroundColor: colors.white, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
   scroll: { padding: spacing.xl, gap: spacing.md, paddingBottom: spacing.xxxl },
   card: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, backgroundColor: colors.white, borderRadius: radii.lg, padding: spacing.lg, borderWidth: 1, borderColor: colors.border },
-  iconBtn: { width: 36, height: 36, borderRadius: radii.sm, alignItems: 'center', justifyContent: 'center' },
+  iconBtn: { width: 44, height: 44, borderRadius: radii.sm, alignItems: 'center', justifyContent: 'center' },
   thumb: { width: 48, height: 48, borderRadius: radii.md, backgroundColor: colors.surface, overflow: 'hidden' },
   thumbEmpty: { alignItems: 'center', justifyContent: 'center' },
   photoPicker: { height: 120, borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.border, borderRadius: radii.md, alignItems: 'center', justifyContent: 'center', gap: spacing.xs, marginTop: spacing.xs, marginBottom: spacing.sm, overflow: 'hidden', backgroundColor: colors.creme },
@@ -219,6 +221,6 @@ const styles = StyleSheet.create({
   modalOverlay: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(6,41,31,0.4)', alignItems: 'center', justifyContent: 'center', padding: spacing.xl },
   modal: { width: '100%', maxWidth: 420, backgroundColor: colors.white, borderRadius: radii.lg, padding: spacing.xl },
   modalHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: spacing.lg },
-  error: { color: colors.terre, fontSize: 14, marginBottom: spacing.md },
+  error: { color: colors.terreDark, fontSize: 14, marginBottom: spacing.md },
   input: { height: 48, borderWidth: 1, borderColor: colors.border, borderRadius: radii.md, paddingHorizontal: spacing.lg, ...text.body, color: colors.encre, marginTop: spacing.xs, marginBottom: spacing.md, backgroundColor: colors.creme },
 });

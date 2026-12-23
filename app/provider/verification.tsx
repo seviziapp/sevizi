@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { ArrowLeft, ShieldCheck, Upload, FileText, Clock, Check, Crown } from 'lucide-react-native';
 import { colors, text, radii, spacing, shadow } from '../../src/theme/tokens';
+import { useLayout } from '../../src/theme/responsive';
 import { Button } from '../../src/components/Button';
 import { pickFile } from '../../src/lib/pickFile';
 import { uploadDocument, submitProviderVerification, fetchMyVerificationStatus, fetchMyProviderProfile } from '../../src/lib/api';
@@ -11,6 +12,7 @@ import { reportError } from '../../src/lib/reportError';
 
 import { tr } from '../../src/i18n';
 export default function ProviderVerification() {
+  const { inset } = useLayout('form');
   const router = useRouter();
   const [status, setStatus] = useState<'none' | 'pending' | 'approved' | 'rejected'>('none');
   const [alreadyVerified, setAlreadyVerified] = useState(false);
@@ -66,18 +68,18 @@ export default function ProviderVerification() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      <View style={styles.header}>
-        <Pressable style={styles.back} onPress={() => router.back()}>
+      <View style={[styles.header, inset]}>
+        <Pressable accessibilityRole="button" accessibilityLabel={tr('Retour')} style={styles.back} onPress={() => router.back()}>
           <ArrowLeft size={22} color={colors.encre} />
         </Pressable>
         <Text style={[text.h2, { color: colors.encre }]}>{tr('Vérification')}</Text>
-        <View style={{ width: 40 }} />
+        <View style={{ width: 44 }} />
       </View>
 
       {loading ? (
         <ActivityIndicator color={colors.vert} style={{ marginTop: 60 }} />
       ) : (
-        <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+        <ScrollView contentContainerStyle={[styles.scroll, inset]} showsVerticalScrollIndicator={false}>
           {alreadyVerified ? (
             <StatusCard color={colors.vert} icon={<ShieldCheck size={28} color={colors.vert} />}
               title={tr('Entreprise vérifiée')} body={tr('Votre profil affiche le badge vérifié auprès des clients.')} />
@@ -93,7 +95,7 @@ export default function ProviderVerification() {
           )}
 
           {!alreadyVerified && !isPro && status !== 'pending' && (
-            <Pressable style={styles.upsell} onPress={() => router.push('/provider/upgrade')}>
+            <Pressable accessibilityRole="button" style={styles.upsell} onPress={() => router.push('/provider/upgrade')}>
               <Crown size={14} color={colors.soleil} fill={colors.soleil} />
               <Text style={[text.small, { color: colors.encre, flex: 1 }]}>
                 {tr("Passez à Sèvizi Pro pour un badge vérifié immédiat, sans attendre l'examen des documents.")}</Text>
@@ -148,11 +150,11 @@ function StatusCard({ color, icon, title, body }: { color: string; icon: React.R
 
 function UploadRow({ label, done, busy, onPress }: { label: string; done: boolean; busy: boolean; onPress: () => void }) {
   return (
-    <Pressable style={[styles.uploadRow, done && styles.uploadDone]} onPress={onPress} disabled={busy}>
+    <Pressable accessibilityRole="button" style={[styles.uploadRow, done && styles.uploadDone]} onPress={onPress} disabled={busy}>
       {busy ? <ActivityIndicator size="small" color={colors.vert} />
         : done ? <Check size={20} color={colors.vert} />
         : <Upload size={20} color={colors.textMuted} />}
-      <Text style={[text.small, { color: done ? colors.vert : colors.encre, flex: 1 }]} numberOfLines={1}>{label}</Text>
+      <Text style={[text.small, { color: done ? colors.vertDark : colors.encre, flex: 1 }]} numberOfLines={1}>{label}</Text>
     </Pressable>
   );
 }
@@ -160,7 +162,7 @@ function UploadRow({ label, done, busy, onPress }: { label: string; done: boolea
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.creme },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
-  back: { width: 40, height: 40, borderRadius: radii.md, backgroundColor: colors.white, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
+  back: { width: 44, height: 44, borderRadius: radii.md, backgroundColor: colors.white, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
   scroll: { padding: spacing.xl, paddingBottom: spacing.xxxl },
   statusCard: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: colors.white, borderRadius: radii.lg, padding: spacing.lg, borderWidth: 1.5, ...shadow.card },
   textarea: {
@@ -174,6 +176,6 @@ const styles = StyleSheet.create({
     borderColor: colors.border, backgroundColor: colors.white, paddingHorizontal: spacing.lg,
   },
   uploadDone: { borderStyle: 'solid', borderColor: colors.vert, backgroundColor: '#F2FBF6' },
-  error: { color: colors.terre, fontSize: 14, marginTop: spacing.md },
+  error: { color: colors.terreDark, fontSize: 14, marginTop: spacing.md },
   upsell: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, backgroundColor: '#FCEFC7', borderRadius: radii.md, padding: spacing.md, marginTop: spacing.lg },
 });

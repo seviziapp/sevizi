@@ -9,11 +9,13 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Lock, Eye, EyeOff, ShieldCheck } from 'lucide-react-native';
 import { colors, text, radii, spacing } from '../src/theme/tokens';
+import { useLayout } from '../src/theme/responsive';
 import { Button } from '../src/components/Button';
 import { supabase } from '../src/lib/supabase';
 import { fetchMyProfile } from '../src/lib/api';
 
 export default function AdminChangePassword() {
+  const { inset } = useLayout('form');
   const router = useRouter();
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
@@ -47,7 +49,7 @@ export default function AdminChangePassword() {
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
-        <View style={styles.content}>
+        <View style={[styles.content, inset]}>
           <View style={styles.iconWrap}>
             <ShieldCheck size={32} color={colors.vert} />
           </View>
@@ -67,7 +69,7 @@ export default function AdminChangePassword() {
               secureTextEntry={!showPw}
               autoCapitalize="none"
             />
-            <Pressable onPress={() => setShowPw(v => !v)}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Afficher ou masquer le mot de passe" onPress={() => setShowPw(v => !v)}>
               {showPw ? <EyeOff size={18} color={colors.textMuted} /> : <Eye size={18} color={colors.textMuted} />}
             </Pressable>
           </View>
@@ -112,5 +114,5 @@ const styles = StyleSheet.create({
     backgroundColor: colors.white, paddingHorizontal: spacing.lg,
   },
   input: { flex: 1, fontSize: 15, color: colors.encre },
-  error: { color: colors.terre, fontSize: 14, marginTop: spacing.md, textAlign: 'center' },
+  error: { color: colors.terreDark, fontSize: 14, marginTop: spacing.md, textAlign: 'center' },
 });

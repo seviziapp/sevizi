@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { ArrowLeft, Banknote, Smartphone, Receipt, ChevronDown, ChevronUp } from 'lucide-react-native';
 import { colors, text, radii, spacing, shadow } from '../../src/theme/tokens';
+import { useLayout, Grid } from '../../src/theme/responsive';
 import { PosGate } from '../../src/components/PosGate';
 import { alert } from '../../src/lib/alert';
 import { fetchSales, voidSale, SevigoSale } from '../../src/lib/sevigo/pos';
@@ -25,6 +26,7 @@ export default function SalesScreen() {
 }
 
 function Sales() {
+  const { inset } = useLayout('list');
   const router = useRouter();
   const [sales, setSales] = useState<SevigoSale[]>([]);
   const [loading, setLoading] = useState(true);
@@ -67,19 +69,19 @@ function Sales() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      <View style={styles.header}>
-        <Pressable style={[styles.iconBtn, shadow.sm]} onPress={() => sevigoBack(router)}>
+      <View style={[styles.header, inset]}>
+        <Pressable accessibilityRole="button" accessibilityLabel={tr('Retour')} style={[styles.iconBtn, shadow.sm]} onPress={() => sevigoBack(router)}>
           <ArrowLeft size={22} color={colors.encre} />
         </Pressable>
         <Text style={[text.h2, { color: colors.encre }]}>{tr('Ventes')}</Text>
-        <View style={{ width: 40 }} />
+        <View style={{ width: 44 }} />
       </View>
 
       {loading ? <ActivityIndicator color={colors.vert} style={{ marginTop: 40 }} /> : (
-        <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+        <ScrollView contentContainerStyle={[styles.scroll, inset]} showsVerticalScrollIndicator={false}>
           <View style={[styles.summary, shadow.card]}>
             <Text style={[text.label, { color: colors.textMuted }]}>{tr("AUJOURD'HUI")}</Text>
-            <Text style={[text.data, { color: colors.encre, fontSize: 30, marginTop: 2 }]}>{money(todayTotal)}</Text>
+            <Text style={[text.data, { color: colors.encre, fontSize: 30, lineHeight: 36, marginTop: 2 }]}>{money(todayTotal)}</Text>
             <Text style={[text.small, { color: colors.textMuted }]}>
               {today.length} {tr('vente')}{today.length > 1 ? 's' : ''} {tr('· dont')} {money(todayCash)} {tr('en espèces')}</Text>
           </View>
@@ -89,12 +91,12 @@ function Sales() {
               <Receipt size={40} color={colors.border} />
               <Text style={[text.small, { color: colors.textMuted }]}>{tr("Aucune vente pour l'instant.")}</Text>
             </View>
-          ) : sales.map(s => {
+          ) : <Grid>{sales.map(s => {
             const voided = s.status === 'voided';
             const isOpen = open === s.id;
             return (
               <View key={s.id} style={[styles.card, shadow.card, voided && { opacity: 0.55 }]}>
-                <Pressable style={styles.row} onPress={() => setOpen(isOpen ? null : s.id)}>
+                <Pressable accessibilityRole="button" style={styles.row} onPress={() => setOpen(isOpen ? null : s.id)}>
                   {s.paymentMethod === 'cash' ? <Banknote size={20} color={colors.vert} /> : <Smartphone size={20} color={colors.vert} />}
                   <View style={{ flex: 1 }}>
                     <Text style={[text.bodyMd, { color: colors.encre }]}>{s.number}{voided ? tr(' · ANNULÉE') : ''}{s.clientName ? ` · ${s.clientName}` : ''}</Text>
@@ -115,15 +117,15 @@ function Sales() {
                     ))}
                     {!voided && <View style={{ marginTop: spacing.md }}><DocumentActions doc={toDocument(s)} /></View>}
                     {!voided && (
-                      <Pressable style={styles.voidBtn} onPress={() => confirmVoid(s)}>
-                        <Text style={[text.small, { color: colors.terre }]}>{tr('Annuler cette vente')}</Text>
+                      <Pressable accessibilityRole="button" style={styles.voidBtn} onPress={() => confirmVoid(s)}>
+                        <Text style={[text.small, { color: colors.terreDark }]}>{tr('Annuler cette vente')}</Text>
                       </Pressable>
                     )}
                   </View>
                 )}
               </View>
             );
-          })}
+          })}</Grid>}
         </ScrollView>
       )}
     </SafeAreaView>
@@ -133,7 +135,7 @@ function Sales() {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.creme },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
-  iconBtn: { width: 40, height: 40, borderRadius: radii.md, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' },
+  iconBtn: { width: 44, height: 44, borderRadius: radii.md, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' },
   scroll: { padding: spacing.xl, paddingTop: 0, gap: spacing.md, paddingBottom: spacing.xxxl },
   summary: { backgroundColor: colors.white, borderRadius: radii.lg, padding: spacing.lg, borderWidth: 1, borderColor: colors.border },
   card: { backgroundColor: colors.white, borderRadius: radii.lg, padding: spacing.lg, borderWidth: 1, borderColor: colors.border },

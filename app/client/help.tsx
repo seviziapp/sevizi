@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { ArrowLeft, ChevronDown, Mail, Phone, MessageCircle, HelpCircle } from 'lucide-react-native';
 import { colors, text, radii, spacing, shadow } from '../../src/theme/tokens';
+import { useLayout } from '../../src/theme/responsive';
 
 import { tr } from '../../src/i18n';
 const FAQ = [
@@ -16,20 +17,21 @@ const FAQ = [
 ];
 
 export default function Help() {
+  const { inset } = useLayout('form');
   const router = useRouter();
   const [open, setOpen] = useState<number | null>(0);
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      <View style={styles.header}>
-        <Pressable style={[styles.back, shadow.sm]} onPress={() => router.back()}>
+      <View style={[styles.header, inset]}>
+        <Pressable accessibilityRole="button" accessibilityLabel={tr('Retour')} style={[styles.back, shadow.sm]} onPress={() => router.back()}>
           <ArrowLeft size={22} color={colors.encre} />
         </Pressable>
         <Text style={[text.h2, { color: colors.encre }]}>{tr('Aide')}</Text>
-        <View style={{ width: 40 }} />
+        <View style={{ width: 44 }} />
       </View>
 
-      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={[styles.scroll, inset]} showsVerticalScrollIndicator={false}>
         <View style={styles.hero}>
           <View style={styles.heroIcon}><HelpCircle size={26} color={colors.vert} /></View>
           <View style={{ flex: 1 }}>
@@ -44,7 +46,7 @@ export default function Help() {
             const expanded = open === i;
             return (
               <View key={i} style={[styles.faqItem, i > 0 && styles.faqBorder]}>
-                <Pressable style={styles.faqQ} onPress={() => setOpen(expanded ? null : i)}>
+                <Pressable accessibilityRole="button" style={styles.faqQ} onPress={() => setOpen(expanded ? null : i)}>
                   <Text style={[text.bodyMd, { color: colors.encre, flex: 1 }]}>{item.q}</Text>
                   <ChevronDown size={18} color={colors.textMuted} style={{ transform: [{ rotate: expanded ? '180deg' : '0deg' }] }} />
                 </Pressable>
@@ -56,21 +58,21 @@ export default function Help() {
 
         <Text style={[text.label, { color: colors.textMuted, marginTop: spacing.lg }]}>{tr('CONTACTER LE SUPPORT')}</Text>
         <View style={styles.contactList}>
-          <Pressable style={styles.contactRow} onPress={() => Linking.openURL('mailto:support@sevizi.app')}>
+          <Pressable accessibilityRole="button" style={styles.contactRow} onPress={() => Linking.openURL('mailto:support@sevizi.app')}>
             <Mail size={20} color={colors.vert} />
             <View style={{ flex: 1 }}>
               <Text style={[text.bodyMd, { color: colors.encre }]}>{tr('Email')}</Text>
               <Text style={[text.small, { color: colors.textMuted }]}>{tr('support@sevizi.app')}</Text>
             </View>
           </Pressable>
-          <Pressable style={[styles.contactRow, styles.faqBorder]} onPress={() => Linking.openURL('tel:+22890000000')}>
+          <Pressable accessibilityRole="button" style={[styles.contactRow, styles.faqBorder]} onPress={() => Linking.openURL('tel:+22890000000')}>
             <Phone size={20} color={colors.vert} />
             <View style={{ flex: 1 }}>
               <Text style={[text.bodyMd, { color: colors.encre }]}>{tr('Téléphone')}</Text>
               <Text style={[text.small, { color: colors.textMuted }]}>+228 90 00 00 00</Text>
             </View>
           </Pressable>
-          <Pressable style={[styles.contactRow, styles.faqBorder]} onPress={() => Linking.openURL('https://wa.me/22890000000')}>
+          <Pressable accessibilityRole="button" style={[styles.contactRow, styles.faqBorder]} onPress={() => Linking.openURL('https://wa.me/22890000000')}>
             <MessageCircle size={20} color={colors.vert} />
             <View style={{ flex: 1 }}>
               <Text style={[text.bodyMd, { color: colors.encre }]}>{tr('WhatsApp')}</Text>
@@ -86,7 +88,7 @@ export default function Help() {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.creme },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
-  back: { width: 40, height: 40, borderRadius: radii.md, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' },
+  back: { width: 44, height: 44, borderRadius: radii.md, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' },
   scroll: { padding: spacing.xl, paddingBottom: spacing.xxxl },
   hero: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: colors.white, borderRadius: radii.xl, padding: spacing.lg, borderWidth: 1, borderColor: 'rgba(6,41,31,0.05)', ...shadow.sm },
   heroIcon: { width: 48, height: 48, borderRadius: radii.lg, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },

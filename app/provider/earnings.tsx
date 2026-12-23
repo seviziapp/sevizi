@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { ArrowLeft, Wallet, TrendingUp, Crown, Lock, Repeat, Tag, Wrench } from 'lucide-react-native';
 import { colors, text, radii, spacing, shadow } from '../../src/theme/tokens';
+import { useLayout, Grid } from '../../src/theme/responsive';
 import { supabase } from '../../src/lib/supabase';
 import { alert } from '../../src/lib/alert';
 import { computeCommission, formatCommissionPct, type CommissionDiscount } from '../../src/lib/pricing';
@@ -23,6 +24,7 @@ type Transaction = {
 };
 
 export default function Earnings() {
+  const { inset } = useLayout('read');
   const router = useRouter();
   const [loading, setLoading] = useState(true);
   const [grossMonth, setGrossMonth] = useState(0);
@@ -122,15 +124,15 @@ export default function Earnings() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      <View style={styles.header}>
-        <Pressable style={styles.back} onPress={() => router.back()}>
+      <View style={[styles.header, inset]}>
+        <Pressable accessibilityRole="button" accessibilityLabel={tr('Retour')} style={styles.back} onPress={() => router.back()}>
           <ArrowLeft size={22} color={colors.encre} />
         </Pressable>
         <Text style={[text.h2, { color: colors.encre }]}>{tr('Revenus & Wallet')}</Text>
-        <View style={{ width: 40 }} />
+        <View style={{ width: 44 }} />
       </View>
 
-      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={[styles.scroll, inset]} showsVerticalScrollIndicator={false}>
         {/* Balance card */}
         <View style={styles.balanceCard}>
           <View style={styles.balanceIcon}>
@@ -147,10 +149,10 @@ export default function Earnings() {
           </View>
 
           <View style={styles.withdrawRow}>
-            <Pressable style={styles.withdrawBtn} onPress={() => router.push({ pathname: '/provider/withdraw', params: { method: 'flooz' } })}>
+            <Pressable accessibilityRole="button" style={styles.withdrawBtn} onPress={() => router.push({ pathname: '/provider/withdraw', params: { method: 'flooz' } })}>
               <Text style={[text.bodyMd, { color: colors.encre }]}>{tr('Retrait Flooz')}</Text>
             </Pressable>
-            <Pressable style={[styles.withdrawBtn, { backgroundColor: colors.vert }]} onPress={() => router.push({ pathname: '/provider/withdraw', params: { method: 'mixx' } })}>
+            <Pressable accessibilityRole="button" style={[styles.withdrawBtn, { backgroundColor: colors.vertDark }]} onPress={() => router.push({ pathname: '/provider/withdraw', params: { method: 'mixx' } })}>
               <Text style={[text.bodyMd, { color: colors.white }]}>{tr('Retrait Mixx')}</Text>
             </Pressable>
           </View>
@@ -175,7 +177,7 @@ export default function Earnings() {
               placeholderTextColor={colors.textMuted}
               autoCapitalize="characters"
             />
-            <Pressable style={styles.promoBtn} onPress={applyPromoCode} disabled={applyingPromo}>
+            <Pressable accessibilityRole="button" style={styles.promoBtn} onPress={applyPromoCode} disabled={applyingPromo}>
               <Text style={[text.small, { color: colors.white }]}>{applyingPromo ? '…' : tr('Appliquer')}</Text>
             </Pressable>
           </View>
@@ -204,7 +206,7 @@ export default function Earnings() {
             </View>
           )
         ) : (
-          <Pressable style={styles.analyticsLocked} onPress={() => router.push('/provider/upgrade')}>
+          <Pressable accessibilityRole="button" style={styles.analyticsLocked} onPress={() => router.push('/provider/upgrade')}>
             <Lock size={16} color={colors.textMuted} />
             <Text style={[text.small, { color: colors.textMuted, flex: 1 }]}>
               {tr('Passez à Sèvizi Pro pour voir vos tendances hebdomadaires, votre meilleure catégorie et votre taux de clients fidèles.')}</Text>
@@ -225,7 +227,7 @@ export default function Earnings() {
               {tr("Aucune transaction pour l'instant.")}{'\n'}{tr('Vos revenus apparaîtront ici après chaque mission.')}</Text>
           </View>
         ) : (
-          <View style={{ gap: spacing.md }}>
+          <Grid>
             {transactions.map(t => (
               <View key={t.id} style={[styles.txCard, shadow.card]}>
                 <View style={styles.txLeft}>
@@ -242,14 +244,14 @@ export default function Earnings() {
                     {t.amount.toLocaleString(locale())} {tr('F −')} {formatCommissionPct(tier, discount)}
                   </Text>
                   <View style={styles.methodBadge}>
-                    <Text style={[text.label, { color: t.method === 'cash' ? colors.textMuted : colors.vert }]}>
+                    <Text style={[text.label, { color: t.method === 'cash' ? colors.textMuted : colors.vertDark }]}>
                       {t.method === 'cash' ? tr('Espèces') : t.method === 'flooz' ? tr('Flooz') : t.method === 'mixx' ? tr('Mixx') : tr('Mobile money')}
                     </Text>
                   </View>
                 </View>
               </View>
             ))}
-          </View>
+          </Grid>
         )}
       </ScrollView>
     </SafeAreaView>
@@ -259,7 +261,7 @@ export default function Earnings() {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.creme },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
-  back: { width: 40, height: 40, borderRadius: radii.md, backgroundColor: colors.white, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
+  back: { width: 44, height: 44, borderRadius: radii.md, backgroundColor: colors.white, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
   scroll: { padding: spacing.xl, gap: spacing.xl, paddingBottom: spacing.xxxl },
   balanceCard: { backgroundColor: colors.encre, borderRadius: radii.xl, padding: spacing.xl, gap: spacing.sm },
   balanceIcon: { width: 48, height: 48, borderRadius: radii.md, backgroundColor: 'rgba(255,255,255,0.08)', alignItems: 'center', justifyContent: 'center' },
@@ -278,6 +280,6 @@ const styles = StyleSheet.create({
   analyticsLocked: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, backgroundColor: colors.surface, borderRadius: radii.md, padding: spacing.lg },
   promoRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, backgroundColor: colors.white, borderRadius: radii.md, padding: spacing.sm, borderWidth: 1, borderColor: colors.border },
   promoInput: { flex: 1, height: 36, ...text.small, color: colors.encre },
-  promoBtn: { paddingHorizontal: spacing.md, height: 36, borderRadius: radii.sm, backgroundColor: colors.vert, alignItems: 'center', justifyContent: 'center' },
+  promoBtn: { paddingHorizontal: spacing.md, height: 36, borderRadius: radii.sm, backgroundColor: colors.vertDark, alignItems: 'center', justifyContent: 'center' },
   promoActiveRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, backgroundColor: colors.surface, borderRadius: radii.md, padding: spacing.lg },
 });

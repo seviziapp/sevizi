@@ -7,6 +7,7 @@ import { useRouter } from 'expo-router';
 import { Building2, User, Phone, Mail, ArrowRight, Check, Crown, Gift } from 'lucide-react-native';
 import { CategoryIcon } from '../../src/components/CategoryIcon';
 import { colors, text, radii, spacing } from '../../src/theme/tokens';
+import { useLayout } from '../../src/theme/responsive';
 import { Logo } from '../../src/components/Logo';
 import { Button } from '../../src/components/Button';
 import { supabase } from '../../src/lib/supabase';
@@ -25,6 +26,7 @@ function getFreeFeatures(): string[] {
 }
 
 export default function ProviderDetails() {
+  const { inset } = useLayout('form');
   const router = useRouter();
   const [companyName, setCompanyName] = useState('');
   const [firstName, setFirstName] = useState('');
@@ -71,7 +73,7 @@ export default function ProviderDetails() {
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
-        <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerStyle={[styles.scroll, inset]} keyboardShouldPersistTaps="handled">
           <Logo size={48} />
           <Text style={[text.h1, { color: colors.encre, marginTop: spacing.lg }]}>{tr('Votre activité')}</Text>
           <Text style={[text.body, { color: colors.textMuted, marginTop: spacing.xs, marginBottom: spacing.xl }]}>
@@ -86,7 +88,7 @@ export default function ProviderDetails() {
             {CATEGORIES.map(c => {
               const active = c.key === category;
               return (
-                <Pressable key={c.key} onPress={() => setCategory(c.key)} style={[styles.chip, active && styles.chipActive]}>
+                <Pressable accessibilityRole="button" key={c.key} onPress={() => setCategory(c.key)} style={[styles.chip, active && styles.chipActive]}>
                   <CategoryIcon category={c.key} size={14} color={active ? colors.white : colors.vert} />
                   <Text style={[text.small, { color: active ? colors.white : colors.encre }]}>{c.label}</Text>
                 </Pressable>
@@ -121,7 +123,7 @@ export default function ProviderDetails() {
 
           <Text style={[text.label, { color: colors.textMuted, marginTop: spacing.lg, marginBottom: spacing.sm }]}>{tr('CHOISISSEZ VOTRE FORMULE')}</Text>
           <View style={styles.tierRow}>
-            <Pressable style={[styles.tierCard, tier === 'free' && styles.tierCardActive]} onPress={() => setTier('free')}>
+            <Pressable accessibilityRole="button" style={[styles.tierCard, tier === 'free' && styles.tierCardActive]} onPress={() => setTier('free')}>
               <View style={styles.tierHead}>
                 <Text style={[text.bodyMd, { color: colors.encre }]}>{tr('Gratuit')}</Text>
                 {tier === 'free' && <Check size={16} color={colors.vert} />}
@@ -130,7 +132,7 @@ export default function ProviderDetails() {
                 <Text key={i} style={[text.small, { color: colors.textMuted, marginTop: 4 }]}>· {f}</Text>
               ))}
             </Pressable>
-            <Pressable style={[styles.tierCard, styles.tierCardPro, tier === 'pro' && styles.tierCardActive]} onPress={() => setTier('pro')}>
+            <Pressable accessibilityRole="button" style={[styles.tierCard, styles.tierCardPro, tier === 'pro' && styles.tierCardActive]} onPress={() => setTier('pro')}>
               <View style={styles.tierHead}>
                 <View style={styles.proLabel}>
                   <Crown size={13} color={colors.encre} fill={colors.soleil} />
@@ -145,7 +147,7 @@ export default function ProviderDetails() {
               ))}
             </Pressable>
           </View>
-          <Text style={[text.label, { color: colors.textMuted, marginTop: spacing.sm }]}>
+          <Text style={[text.caption, { color: colors.textMuted, marginTop: spacing.sm }]}>
             {tr('Vous pourrez changer de formule à tout moment depuis votre profil.')}</Text>
 
           {!!error && <Text style={styles.error}>{error}</Text>}
@@ -195,7 +197,7 @@ const styles = StyleSheet.create({
     borderRadius: radii.md, padding: spacing.lg, minHeight: 90,
     fontSize: 16, fontFamily: 'HankenGrotesk_400Regular', color: colors.encre, outlineStyle: 'none',
   } as any,
-  error: { color: colors.terre, fontSize: 14, marginTop: spacing.xs },
+  error: { color: colors.terreDark, fontSize: 14, marginTop: spacing.xs },
   tierRow: { flexDirection: 'row', gap: spacing.md },
   tierCard: { flex: 1, borderRadius: radii.lg, padding: spacing.md, borderWidth: 1.5, borderColor: colors.border, backgroundColor: colors.white },
   tierCardPro: { borderColor: colors.soleil },

@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { MapPin, Search, Navigation, ArrowRight, Check } from 'lucide-react-native';
 import { colors, text, radii, spacing } from '../../src/theme/tokens';
+import { useLayout } from '../../src/theme/responsive';
 import { Button } from '../../src/components/Button';
 import { saveMyAddress } from '../../src/lib/api';
 import { getCurrentPosition } from '../../src/lib/geolocation';
@@ -27,6 +28,7 @@ const QUARTIER_COORDS: Record<string, GeoPoint> = {
 const QUARTIERS = Object.keys(QUARTIER_COORDS);
 
 export default function LocationScreen() {
+  const { inset } = useLayout('form');
   const router = useRouter();
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState('');
@@ -63,7 +65,7 @@ export default function LocationScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
-      <View style={styles.container}>
+      <View style={[styles.container, inset]}>
         <View style={styles.iconWrap}>
           <MapPin size={32} color={colors.vert} />
         </View>
@@ -85,7 +87,7 @@ export default function LocationScreen() {
         </View>
 
         {/* GPS option */}
-        <Pressable style={styles.gpsRow} onPress={useGPS} disabled={locating}>
+        <Pressable accessibilityRole="button" style={styles.gpsRow} onPress={useGPS} disabled={locating}>
           <View style={[styles.gpsIcon, selected === 'Ma position GPS' && { backgroundColor: colors.surface }]}>
             {locating ? <ActivityIndicator size="small" color={colors.vert} /> : <Navigation size={18} color={colors.vert} />}
           </View>
@@ -103,7 +105,7 @@ export default function LocationScreen() {
         <ScrollView style={{ flex: 1 }} showsVerticalScrollIndicator={false}>
           <View style={styles.list}>
             {filtered.map((q, i) => (
-              <Pressable
+              <Pressable accessibilityRole="button"
                 key={q}
                 style={[styles.item, i < filtered.length - 1 && styles.itemBorder, selected === q && styles.itemActive]}
                 onPress={() => { setSelected(q); setError(''); }}
@@ -145,7 +147,7 @@ const styles = StyleSheet.create({
   },
   gpsIcon: { width: 40, height: 40, borderRadius: radii.md, backgroundColor: colors.creme, alignItems: 'center', justifyContent: 'center' },
   check: { width: 24, height: 24, borderRadius: 12, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
-  errorText: { color: colors.terre, fontSize: 13 },
+  errorText: { color: colors.terreDark, fontSize: 13 },
   list: { backgroundColor: colors.white, borderRadius: radii.lg, borderWidth: 1, borderColor: colors.border, overflow: 'hidden' },
   item: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.lg },
   itemBorder: { borderBottomWidth: 1, borderBottomColor: colors.border },

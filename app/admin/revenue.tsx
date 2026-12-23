@@ -7,7 +7,8 @@ import { View, Text, StyleSheet, ScrollView, Pressable, ActivityIndicator, Platf
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { ArrowLeft, Download, TrendingUp, TrendingDown } from 'lucide-react-native';
-import { colors, text, radii, spacing, shadow } from '../../src/theme/tokens';
+import { colors, text, radii, spacing, shadow, tapArea } from '../../src/theme/tokens';
+import { useLayout } from '../../src/theme/responsive';
 import { fetchMyProfile, fetchRevenueReport, REVENUE_STREAMS, RevenueReport, RevenueStream } from '../../src/lib/api';
 import { reportError } from '../../src/lib/reportError';
 import { alert } from '../../src/lib/alert';
@@ -67,6 +68,7 @@ function buildCsv(r: RevenueReport): string {
 }
 
 export default function AdminRevenueScreen() {
+  const { inset } = useLayout('list');
   const router = useRouter();
   const [access, setAccess] = useState<'checking' | 'ok' | 'denied'>('checking');
   const [period, setPeriod] = useState<PeriodId>('30d');
@@ -122,8 +124,8 @@ export default function AdminRevenueScreen() {
   if (access === 'denied') {
     return (
       <SafeAreaView style={styles.safe}>
-        <View style={styles.header}>
-          <Pressable style={styles.iconBtn} onPress={() => router.back()}><ArrowLeft size={20} color={colors.encre} /></Pressable>
+        <View style={[styles.header, inset]}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Retour" style={styles.iconBtn} onPress={() => router.back()}><ArrowLeft size={20} color={colors.encre} /></Pressable>
         </View>
         <Text style={[text.body, { color: colors.textMuted, textAlign: 'center', padding: spacing.xl }]}>Réservé aux super admins.</Text>
       </SafeAreaView>
@@ -135,23 +137,23 @@ export default function AdminRevenueScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      <View style={styles.header}>
-        <Pressable style={styles.iconBtn} onPress={() => router.back()}><ArrowLeft size={20} color={colors.encre} /></Pressable>
+      <View style={[styles.header, inset]}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Retour" style={styles.iconBtn} onPress={() => router.back()}><ArrowLeft size={20} color={colors.encre} /></Pressable>
         <Text style={[text.h3, { color: colors.encre }]}>Revenus</Text>
-        <Pressable style={styles.iconBtn} onPress={exportCsv} disabled={!report}><Download size={18} color={colors.encre} /></Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel="Exporter en CSV" style={styles.iconBtn} onPress={exportCsv} disabled={!report}><Download size={18} color={colors.encre} /></Pressable>
       </View>
 
-      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={[styles.scroll, inset]} showsVerticalScrollIndicator={false}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.xs }}>
           {PERIODS.map(p => (
-            <Pressable key={p.id} onPress={() => setPeriod(p.id)} style={[styles.chip, period === p.id && styles.chipOn]}>
+            <Pressable accessibilityRole="button" key={p.id} onPress={() => setPeriod(p.id)} style={[styles.chip, period === p.id && styles.chipOn]}>
               <Text style={[text.small, { color: period === p.id ? colors.white : colors.encre }]}>{p.label}</Text>
             </Pressable>
           ))}
         </ScrollView>
 
         {error ? (
-          <Text style={[text.body, { color: colors.terre }]}>{error}</Text>
+          <Text style={[text.body, { color: colors.terreDark }]}>{error}</Text>
         ) : loading && !report ? (
           <ActivityIndicator color={colors.vert} style={{ marginTop: spacing.xl }} />
         ) : report ? (
@@ -225,9 +227,9 @@ export default function AdminRevenueScreen() {
             </View>
 
             {/* Sèvi Go has its own report */}
-            <Pressable style={[styles.card, shadow.card, { flexDirection: 'row', alignItems: 'center' }]} onPress={() => router.push('/admin/sevigo' as any)}>
+            <Pressable accessibilityRole="button" style={[styles.card, shadow.card, { flexDirection: 'row', alignItems: 'center' }]} onPress={() => router.push('/admin/sevigo' as any)}>
               <Text style={[text.bodyMd, { color: colors.encre, flex: 1 }]}>Rapports Sèvi Go</Text>
-              <Text style={[text.small, { color: colors.vert }]}>→</Text>
+              <Text style={[text.small, { color: colors.vertDark }]}>→</Text>
             </Pressable>
 
             {/* Not cash */}
@@ -251,7 +253,7 @@ export default function AdminRevenueScreen() {
             <View style={[styles.card, shadow.card]}>
               <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                 <Text style={[text.bodyMd, { color: colors.encre, flex: 1 }]}>Transactions ({report.transactions.length})</Text>
-                <Pressable onPress={exportCsv}><Text style={[text.small, { color: colors.vert }]}>Exporter CSV</Text></Pressable>
+                <Pressable accessibilityRole="button" style={tapArea} onPress={exportCsv}><Text style={[text.small, { color: colors.vertDark }]}>Exporter CSV</Text></Pressable>
               </View>
               {txs.length === 0 && <Text style={[text.small, { color: colors.textMuted, marginTop: spacing.sm }]}>Aucune transaction sur cette période.</Text>}
               {txs.map((t, i) => (
@@ -265,8 +267,8 @@ export default function AdminRevenueScreen() {
                 </View>
               ))}
               {report.transactions.length > 15 && (
-                <Pressable onPress={() => setShowAll(v => !v)} style={{ paddingTop: spacing.md }}>
-                  <Text style={[text.small, { color: colors.vert, textAlign: 'center' }]}>{showAll ? 'Voir moins' : 'Voir tout'}</Text>
+                <Pressable accessibilityRole="button" onPress={() => setShowAll(v => !v)} style={{ paddingTop: spacing.md }}>
+                  <Text style={[text.small, { color: colors.vertDark, textAlign: 'center' }]}>{showAll ? 'Voir moins' : 'Voir tout'}</Text>
                 </Pressable>
               )}
             </View>
@@ -298,10 +300,10 @@ function Row({ label, value }: { label: string; value: string }) {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.creme },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
-  iconBtn: { width: 40, height: 40, borderRadius: radii.md, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' },
+  iconBtn: { width: 44, height: 44, borderRadius: radii.md, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' },
   scroll: { padding: spacing.xl, paddingTop: 0, gap: spacing.md, paddingBottom: spacing.xxxl },
   chip: { paddingHorizontal: spacing.md, paddingVertical: 7, borderRadius: radii.pill, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.white },
-  chipOn: { backgroundColor: colors.vert, borderColor: colors.vert },
+  chipOn: { backgroundColor: colors.vertDark, borderColor: colors.vert },
   hero: { backgroundColor: colors.encre, borderRadius: radii.xl, padding: spacing.xl },
   deltaRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: spacing.sm },
   card: { backgroundColor: colors.white, borderRadius: radii.lg, padding: spacing.lg, borderWidth: 1, borderColor: colors.border },
@@ -312,6 +314,6 @@ const styles = StyleSheet.create({
   track: { height: 6, borderRadius: 3, backgroundColor: colors.surface, overflow: 'hidden' },
   fill: { height: 6, borderRadius: 3 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  stat: { flexBasis: '48%', flexGrow: 1, backgroundColor: colors.white, borderRadius: radii.lg, padding: spacing.md, borderWidth: 1, borderColor: colors.border },
+  stat: { flexBasis: 140, flexGrow: 1, backgroundColor: colors.white, borderRadius: radii.lg, padding: spacing.md, borderWidth: 1, borderColor: colors.border },
   txRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingTop: spacing.md, marginTop: spacing.sm, borderTopWidth: 1, borderTopColor: 'rgba(6,41,31,0.05)' },
 });

@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { ArrowLeft, Plus, Trash2, Check, Camera, Users } from 'lucide-react-native';
 import { colors, text, radii, spacing, shadow } from '../../src/theme/tokens';
+import { useLayout } from '../../src/theme/responsive';
 import { Button } from '../../src/components/Button';
 import {
   fetchSevigoBusinessProfile, saveSevigoBusinessProfile, createSevigoInvoice,
@@ -64,6 +65,7 @@ function newLine(): DraftLine {
 }
 
 export default function NewInvoice() {
+  const { inset } = useLayout('form');
   const router = useRouter();
   const { clientId: clientIdParam } = useLocalSearchParams<{ clientId?: string }>();
   const [savedClientId, setSavedClientId] = useState<string | undefined>();
@@ -215,26 +217,26 @@ export default function NewInvoice() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      <View style={styles.header}>
-        <Pressable style={[styles.back, shadow.sm]} onPress={() => sevigoBack(router)}>
+      <View style={[styles.header, inset]}>
+        <Pressable accessibilityRole="button" accessibilityLabel={tr('Retour')} style={[styles.back, shadow.sm]} onPress={() => sevigoBack(router)}>
           <ArrowLeft size={22} color={colors.encre} />
         </Pressable>
         <Text style={[text.h2, { color: colors.encre }]}>{tr('Nouvelle facture')}</Text>
-        <View style={{ width: 40 }} />
+        <View style={{ width: 44 }} />
       </View>
 
       <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
-        <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerStyle={[styles.scroll, inset]} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
           <Field label={tr('Client')}>
-            <Pressable style={styles.savedClientBtn} onPress={() => setPickerOpen(true)}>
+            <Pressable accessibilityRole="button" style={styles.savedClientBtn} onPress={() => setPickerOpen(true)}>
               <Users size={16} color={colors.vert} />
-              <Text style={[text.small, { color: colors.vert }]}>{savedClientId ? tr('Changer de client enregistré') : tr('Choisir un client enregistré')}</Text>
+              <Text style={[text.small, { color: colors.vertDark }]}>{savedClientId ? tr('Changer de client enregistré') : tr('Choisir un client enregistré')}</Text>
             </Pressable>
             <TextInput style={styles.input} placeholder={tr('Nom du client / entreprise')} placeholderTextColor={colors.textMuted} value={clientName} onChangeText={t => { setClientName(t); setError(''); }} />
             <TextInput style={styles.input} placeholder={tr('Email (facultatif)')} placeholderTextColor={colors.textMuted} value={clientEmail} onChangeText={setClientEmail} keyboardType="email-address" autoCapitalize="none" />
             <TextInput style={styles.input} placeholder={tr('Téléphone (facultatif)')} placeholderTextColor={colors.textMuted} value={clientContact} onChangeText={setClientContact} keyboardType="phone-pad" />
             {!savedClientId && (
-              <Pressable style={styles.saveClientRow} onPress={() => setSaveNewClient(v => !v)}>
+              <Pressable accessibilityRole="button" style={styles.saveClientRow} onPress={() => setSaveNewClient(v => !v)}>
                 <View style={[styles.checkbox, saveNewClient && styles.checkboxOn]}>{saveNewClient && <Check size={13} color={colors.white} strokeWidth={3} />}</View>
                 <Text style={[text.small, { color: colors.encre, flex: 1 }]}>{tr('Enregistrer ce client pour la prochaine fois')}</Text>
               </Pressable>
@@ -245,7 +247,7 @@ export default function NewInvoice() {
             <View style={{ gap: spacing.sm }}>
               {lines.map(l => (
                 <View key={l.id} style={[styles.lineCard, shadow.sm]}>
-                  <Text style={[text.label, { color: badLine === l.id && !l.description.trim() ? colors.terre : colors.textMuted }]}>{tr('DESCRIPTION (CE QUE VOUS FACTUREZ)')}</Text>
+                  <Text style={[text.label, { color: badLine === l.id && !l.description.trim() ? colors.terreDark : colors.textMuted }]}>{tr('DESCRIPTION (CE QUE VOUS FACTUREZ)')}</Text>
                   <TextInput
                     style={[styles.lineDesc, badLine === l.id && !l.description.trim() && { borderColor: colors.terre }]}
                     placeholder={tr('Ex. : Installation électrique')}
@@ -271,16 +273,16 @@ export default function NewInvoice() {
                       onChangeText={t => updateLine(l.id, { unitPrice: t })}
                       keyboardType="numeric"
                     />
-                    <Pressable onPress={() => removeLine(l.id)} hitSlop={8} disabled={lines.length === 1}>
+                    <Pressable accessibilityRole="button" accessibilityLabel={tr('Supprimer')} onPress={() => removeLine(l.id)} hitSlop={8} disabled={lines.length === 1}>
                       <Trash2 size={17} color={lines.length === 1 ? colors.border : colors.terre} />
                     </Pressable>
                   </View>
                 </View>
               ))}
             </View>
-            <Pressable style={styles.addLine} onPress={() => setLines(ls => [...ls, newLine()])}>
+            <Pressable accessibilityRole="button" style={styles.addLine} onPress={() => setLines(ls => [...ls, newLine()])}>
               <Plus size={16} color={colors.vert} />
-              <Text style={[text.small, { color: colors.vert }]}>{tr('Ajouter un article')}</Text>
+              <Text style={[text.small, { color: colors.vertDark }]}>{tr('Ajouter un article')}</Text>
             </Pressable>
           </Field>
 
@@ -298,7 +300,7 @@ export default function NewInvoice() {
                 ...DUE_DAYS.map(d => ({ key: d, label: tr('{n} jours', { n: d }) })),
                 { key: 'custom' as const, label: tr('Autre date') },
               ].map(c => (
-                <Pressable key={c.key} style={[styles.dueChip, dueChoice === c.key && styles.dueChipOn]} onPress={() => { setDueChoice(c.key); setError(''); }}>
+                <Pressable accessibilityRole="button" key={c.key} style={[styles.dueChip, dueChoice === c.key && styles.dueChipOn]} onPress={() => { setDueChoice(c.key); setError(''); }}>
                   <Text style={[text.small, { color: dueChoice === c.key ? colors.white : colors.encre }]}>{c.label}</Text>
                 </Pressable>
               ))}
@@ -323,14 +325,14 @@ export default function NewInvoice() {
 
           <Field label={tr('Personnaliser')}>
             <View style={styles.customizeRow}>
-              <Pressable style={styles.logoPicker} onPress={pickLogo} disabled={uploadingLogo}>
+              <Pressable accessibilityRole="button" accessibilityLabel={tr('Ajouter une photo')} style={styles.logoPicker} onPress={pickLogo} disabled={uploadingLogo}>
                 {logoUrl
                   ? <Image source={{ uri: logoUrl }} style={styles.logoImg} resizeMode="contain" />
                   : <Camera size={20} color={colors.textMuted} />}
               </Pressable>
               <View style={styles.colorSwatches}>
                 {BRAND_COLORS.map(c => (
-                  <Pressable
+                  <Pressable accessibilityRole="button" accessibilityLabel={tr('Choisir cette couleur')}
                     key={c}
                     style={[styles.swatch, { backgroundColor: c }, brandColor === c && styles.swatchActive]}
                     onPress={() => pickColor(c)}
@@ -345,7 +347,7 @@ export default function NewInvoice() {
           <Field label={tr('Modèle')}>
             <View style={styles.templateRow}>
               {TEMPLATES.map(t => (
-                <Pressable key={t.key} style={styles.templatePreviewWrap} onPress={() => setTemplate(t.key)}>
+                <Pressable accessibilityRole="button" key={t.key} style={styles.templatePreviewWrap} onPress={() => setTemplate(t.key)}>
                   <TemplatePreview kind={t.key} color={brandColor} logoUrl={logoUrl} selected={template === t.key} />
                   <Text style={[text.small, { color: template === t.key ? colors.encre : colors.textMuted, marginTop: 6, textAlign: 'center' }]}>{t.label}</Text>
                 </Pressable>
@@ -360,13 +362,13 @@ export default function NewInvoice() {
             </View>
             <View style={styles.totalRow}>
               <Text style={[text.h3, { color: colors.encre }]}>{tr('Total')}</Text>
-              <Text style={[text.h3, { color: colors.vert }]}>{totals.total.toLocaleString(locale())} {tr('F')}</Text>
+              <Text style={[text.h3, { color: colors.vertDark }]}>{totals.total.toLocaleString(locale())} {tr('F')}</Text>
             </View>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
 
-      <View style={styles.footer}>
+      <View style={[styles.footer, inset]}>
         {/* Next to the button, so it is seen wherever the form is scrolled to */}
         {!!error && <Text style={styles.error}>{error}</Text>}
         <Button label={creating ? tr('Création…') : tr('Créer la facture')} onPress={createInvoice} loading={creating} />
@@ -437,13 +439,13 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 }
 
 const styles = StyleSheet.create({
-  saveClientRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 4 },
+  saveClientRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 },
   checkbox: { width: 20, height: 20, borderRadius: 5, borderWidth: 1.5, borderColor: colors.border, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' },
-  checkboxOn: { backgroundColor: colors.vert, borderColor: colors.vert },
+  checkboxOn: { backgroundColor: colors.vertDark, borderColor: colors.vert },
   savedClientBtn: { flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'flex-start', backgroundColor: '#F2FBF6', borderWidth: 1, borderColor: colors.vert, borderRadius: radii.pill, paddingHorizontal: spacing.md, paddingVertical: 8 },
   safe: { flex: 1, backgroundColor: colors.creme },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
-  back: { width: 40, height: 40, borderRadius: radii.md, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' },
+  back: { width: 44, height: 44, borderRadius: radii.md, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' },
   scroll: { padding: spacing.xl, gap: spacing.xl, paddingBottom: spacing.xl },
   input: { backgroundColor: colors.white, borderWidth: 1, borderColor: 'rgba(6,41,31,0.05)', borderRadius: radii.lg, paddingHorizontal: spacing.lg, height: 48, ...text.body, color: colors.encre, ...shadow.sm },
   lineCard: { backgroundColor: colors.white, borderRadius: radii.lg, padding: spacing.md, gap: spacing.sm, borderWidth: 1, borderColor: 'rgba(6,41,31,0.05)' },
@@ -455,13 +457,13 @@ const styles = StyleSheet.create({
   discountRow: { flexDirection: 'row', gap: spacing.md },
   discountInput: { flex: 1, minWidth: 0 },
   dueChips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  dueChip: { paddingHorizontal: spacing.md, height: 34, borderRadius: radii.pill, backgroundColor: colors.white, borderWidth: 1, borderColor: 'rgba(6,41,31,0.05)', alignItems: 'center', justifyContent: 'center' },
+  dueChip: { paddingHorizontal: spacing.md, height: 40, borderRadius: radii.pill, backgroundColor: colors.white, borderWidth: 1, borderColor: 'rgba(6,41,31,0.05)', alignItems: 'center', justifyContent: 'center' },
   dueChipOn: { backgroundColor: colors.encre, borderColor: colors.encre },
   customizeRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   logoPicker: { width: 52, height: 52, borderRadius: radii.md, backgroundColor: colors.white, borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.border, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   logoImg: { width: '100%', height: '100%' },
   colorSwatches: { flexDirection: 'row', gap: spacing.sm, flex: 1, flexWrap: 'wrap' },
-  swatch: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: 'transparent' },
+  swatch: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: 'transparent' },
   swatchActive: { borderColor: colors.encre },
   templateRow: { flexDirection: 'row', gap: spacing.md },
   templatePreviewWrap: { flex: 1 },
@@ -473,6 +475,6 @@ const styles = StyleSheet.create({
   previewMinimalLine: { flex: 1, height: 2, borderRadius: 1 },
   totalsCard: { backgroundColor: colors.white, borderRadius: radii.xl, padding: spacing.lg, gap: spacing.sm },
   totalRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  error: { color: colors.terre, fontSize: 14, textAlign: 'center', marginBottom: spacing.sm },
+  error: { color: colors.terreDark, fontSize: 14, textAlign: 'center', marginBottom: spacing.sm },
   footer: { padding: spacing.xl, borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: colors.creme },
 });

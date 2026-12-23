@@ -70,11 +70,13 @@ export function ProviderCard({
         )}
 
         <View style={styles.metaRow}>
-          <View style={styles.meta}>
-            <MapPin size={13} color={colors.textMuted} />
-            <Text style={[text.label, { color: colors.textMuted }]}>
-              {provider.distanceKm.toFixed(1)} {tr('km')}</Text>
-          </View>
+          {provider.distanceKm > 0 && (
+            <View style={styles.meta}>
+              <MapPin size={13} color={colors.textMuted} />
+              <Text style={[text.label, { color: colors.textMuted }]}>
+                {provider.distanceKm.toFixed(1)} {tr('km')}</Text>
+            </View>
+          )}
           <View style={styles.meta}>
             <Star size={13} color={colors.soleil} fill={colors.soleil} />
             <Text style={[text.label, { color: colors.textMuted }]}>
@@ -84,14 +86,14 @@ export function ProviderCard({
           {provider.verified && (
             <View style={styles.meta}>
               <ShieldCheck size={13} color={colors.vert} />
-              <Text style={[text.label, { color: colors.vert }]}>{tr('Vérifié')}</Text>
+              <Text style={[text.label, { color: colors.vertDark }]}>{tr('Vérifié')}</Text>
             </View>
           )}
         </View>
       </View>
 
       {showFavorite && (
-        <Pressable style={styles.favBtn} onPress={toggleFav} hitSlop={8}>
+        <Pressable accessibilityRole="button" accessibilityLabel={tr('Favori')} style={styles.favBtn} onPress={toggleFav} hitSlop={8}>
           <Heart size={20} color={faved ? colors.terre : colors.textMuted} fill={faved ? colors.terre : 'none'} />
         </Pressable>
       )}
@@ -119,7 +121,7 @@ const styles = StyleSheet.create({
   },
   topRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 4, flex: 1 },
-  favBtn: { alignSelf: 'flex-start', width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
+  favBtn: { alignSelf: 'flex-start', width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   metaRow: { flexDirection: 'row', gap: spacing.lg, marginTop: spacing.sm },
   meta: { flexDirection: 'row', alignItems: 'center', gap: 4 },
 });

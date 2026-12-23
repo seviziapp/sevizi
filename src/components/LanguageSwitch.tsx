@@ -24,6 +24,6 @@ export function LanguageSwitch({ compact }: { compact?: boolean }) {
 
 const styles = StyleSheet.create({
   wrap: { flexDirection: 'row', alignSelf: 'flex-start', borderWidth: 1, borderColor: colors.border, borderRadius: radii.pill, backgroundColor: colors.white, padding: 2 },
-  opt: { paddingHorizontal: 12, paddingVertical: 5, borderRadius: radii.pill },
-  on: { backgroundColor: colors.vert },
+  opt: { paddingHorizontal: 14, minHeight: 38, justifyContent: 'center', borderRadius: radii.pill },
+  on: { backgroundColor: colors.vertDark },
 });

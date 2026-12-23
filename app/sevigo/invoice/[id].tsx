@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { ArrowLeft, Share2, Smartphone, Check, Lock, Ban, CalendarClock } from 'lucide-react-native';
 import { colors, text, radii, spacing, shadow } from '../../../src/theme/tokens';
+import { useLayout } from '../../../src/theme/responsive';
 import { Button } from '../../../src/components/Button';
 import { MobileMoneySheet } from '../../../src/components/MobileMoneySheet';
 import {
@@ -22,15 +23,16 @@ import { invoiceToDocument } from '../../../src/lib/sevigo/document';
 
 import { tr, locale } from '../../../src/i18n';
 const STATUS_LABEL: Record<SevigoInvoiceStatus, { label: string; color: string }> = {
-  pending_fee: { get label() { return tr('Verrouillée'); }, color: colors.terre },
+  pending_fee: { get label() { return tr('Verrouillée'); }, color: colors.terreDark },
   draft: { get label() { return tr('Brouillon'); }, color: colors.textMuted },
-  sent: { get label() { return tr('Envoyée'); }, color: colors.soleil },
-  paid: { get label() { return tr('Payée'); }, color: colors.vert },
-  overdue: { get label() { return tr('En retard'); }, color: colors.terre },
+  sent: { get label() { return tr('Envoyée'); }, color: colors.soleilDark },
+  paid: { get label() { return tr('Payée'); }, color: colors.vertDark },
+  overdue: { get label() { return tr('En retard'); }, color: colors.terreDark },
   cancelled: { get label() { return tr('Annulée'); }, color: colors.textMuted },
 };
 
 export default function InvoiceDetail() {
+  const { inset } = useLayout('form');
   const router = useRouter();
   // pay: just created and locked, so open straight on paying its fee.
   const { id, created, pay } = useLocalSearchParams<{ id: string; created?: string; pay?: string }>();
@@ -147,11 +149,11 @@ export default function InvoiceDetail() {
   if (!invoice) {
     return (
       <SafeAreaView style={styles.safe} edges={['top']}>
-        <View style={styles.header}>
-          <Pressable style={[styles.back, shadow.sm]} onPress={goBack}>
+        <View style={[styles.header, inset]}>
+          <Pressable accessibilityRole="button" accessibilityLabel={tr('Retour')} style={[styles.back, shadow.sm]} onPress={goBack}>
             <ArrowLeft size={22} color={colors.encre} />
           </Pressable>
-          <View style={{ width: 40 }} />
+          <View style={{ width: 44 }} />
         </View>
         <Text style={[text.body, { color: colors.textMuted, textAlign: 'center', marginTop: 60 }]}>{tr('Facture introuvable.')}</Text>
       </SafeAreaView>
@@ -167,20 +169,20 @@ export default function InvoiceDetail() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      <View style={styles.header}>
-        <Pressable style={[styles.back, shadow.sm]} onPress={goBack}>
+      <View style={[styles.header, inset]}>
+        <Pressable accessibilityRole="button" accessibilityLabel={tr('Retour')} style={[styles.back, shadow.sm]} onPress={goBack}>
           <ArrowLeft size={22} color={colors.encre} />
         </Pressable>
         <Text style={[text.h2, { color: colors.encre }]}>{invoice.number}</Text>
-        {locked || cancelled || Platform.OS === 'web' ? <View style={{ width: 40 }} /> : (
-          <Pressable style={[styles.back, shadow.sm]} onPress={share}>
+        {locked || cancelled || Platform.OS === 'web' ? <View style={{ width: 44 }} /> : (
+          <Pressable accessibilityRole="button" accessibilityLabel={tr('Partager')} style={[styles.back, shadow.sm]} onPress={share}>
             <Share2 size={18} color={colors.encre} />
           </Pressable>
         )}
       </View>
 
       {locked ? (
-        <View style={styles.lockedWrap}>
+        <View style={[styles.lockedWrap, inset]}>
           <View style={styles.lockIcon}>
             <Lock size={28} color={colors.terre} />
           </View>
@@ -196,7 +198,7 @@ export default function InvoiceDetail() {
           {cancelButton}
         </View>
       ) : (
-        <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+        <ScrollView contentContainerStyle={[styles.scroll, inset]} showsVerticalScrollIndicator={false}>
           {cancelled && (
             <View style={styles.cancelledBanner}>
               <Ban size={18} color={colors.terre} />
@@ -218,7 +220,7 @@ export default function InvoiceDetail() {
             {!!invoice.dueDate && (
               <View style={styles.dueRow}>
                 <CalendarClock size={15} color={invoice.status === 'overdue' ? colors.terre : colors.textMuted} />
-                <Text style={[text.small, { color: invoice.status === 'overdue' ? colors.terre : colors.textMuted }]}>
+                <Text style={[text.small, { color: invoice.status === 'overdue' ? colors.terreDark : colors.textMuted }]}>
                   {tr('Échéance : {date}', { date: new Date(invoice.dueDate).toLocaleDateString(locale(), { day: 'numeric', month: 'long', year: 'numeric' }) })}
                 </Text>
               </View>
@@ -248,18 +250,18 @@ export default function InvoiceDetail() {
             {!!invoice.discountPct && (
               <View style={styles.totalRow}>
                 <Text style={[text.small, { color: colors.textMuted }]}>{tr('Réduction (')}{invoice.discountPct}%)</Text>
-                <Text style={[text.small, { color: colors.terre }]}>-{Math.round(invoice.subtotal * invoice.discountPct / 100).toLocaleString(locale())} {tr('F')}</Text>
+                <Text style={[text.small, { color: colors.terreDark }]}>-{Math.round(invoice.subtotal * invoice.discountPct / 100).toLocaleString(locale())} {tr('F')}</Text>
               </View>
             )}
             {!!invoice.discountFlat && (
               <View style={styles.totalRow}>
                 <Text style={[text.small, { color: colors.textMuted }]}>{tr('Réduction')}</Text>
-                <Text style={[text.small, { color: colors.terre }]}>-{invoice.discountFlat.toLocaleString(locale())} {tr('F')}</Text>
+                <Text style={[text.small, { color: colors.terreDark }]}>-{invoice.discountFlat.toLocaleString(locale())} {tr('F')}</Text>
               </View>
             )}
             <View style={styles.totalRow}>
               <Text style={[text.h3, { color: colors.encre }]}>{tr('Total')}</Text>
-              <Text style={[text.h2, { color: colors.vert }]}>{invoice.total.toLocaleString(locale())} {tr('F')}</Text>
+              <Text style={[text.h2, { color: colors.vertDark }]}>{invoice.total.toLocaleString(locale())} {tr('F')}</Text>
             </View>
           </View>
 
@@ -302,7 +304,7 @@ const TEMPLATE_ACCENT: Record<SevigoInvoice['template'], any> = {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.creme },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
-  back: { width: 40, height: 40, borderRadius: radii.md, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' },
+  back: { width: 44, height: 44, borderRadius: radii.md, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' },
   scroll: { padding: spacing.xl, gap: spacing.md, paddingBottom: spacing.xxxl },
   card: { backgroundColor: colors.white, borderRadius: radii.xl, padding: spacing.xl, borderWidth: 1, borderColor: 'rgba(6,41,31,0.05)', marginBottom: spacing.sm },
   cardHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },

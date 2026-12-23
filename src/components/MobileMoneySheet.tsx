@@ -6,6 +6,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, StyleSheet, Modal, Pressable, TextInput, KeyboardAvoidingView, Platform, ActivityIndicator } from 'react-native';
 import { Smartphone, Check, X } from 'lucide-react-native';
 import { colors, text, radii, spacing } from '../theme/tokens';
+import { useLayout } from '../theme/responsive';
 import { Button } from './Button';
 import { NETWORKS, guessNetwork, localDigits, checkPayment, type MobileNetwork, type Payer, type PaymentStart } from '../lib/payments';
 import { tr, locale } from '../i18n';
@@ -26,6 +27,7 @@ export function MobileMoneySheet({ visible, title, amount, forClient, defaultPho
   onClose: () => void;
 }) {
   const [step, setStep] = useState<Step>('form');
+  const { isPhone } = useLayout();
   const [phone, setPhone] = useState('');
   const [network, setNetwork] = useState<MobileNetwork | null>(null);
   const [shownAmount, setShownAmount] = useState(amount);
@@ -99,14 +101,14 @@ export function MobileMoneySheet({ visible, title, amount, forClient, defaultPho
   const networkLabel = NETWORKS.find(n => n.key === network)?.label ?? '';
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <KeyboardAvoidingView style={styles.backdrop} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={step === 'sending' ? undefined : onClose} />
-        <View style={styles.sheet}>
+    <Modal visible={visible} transparent animationType={isPhone ? 'slide' : 'fade'} onRequestClose={onClose}>
+      <KeyboardAvoidingView style={[styles.backdrop, !isPhone && styles.backdropWide]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <Pressable tabIndex={-1} accessible={false} style={StyleSheet.absoluteFill} onPress={step === 'sending' ? undefined : onClose} />
+        <View role="dialog" aria-label={title} style={[styles.sheet, !isPhone && styles.dialog]}>
           <View style={styles.head}>
             <Text style={[text.h3, { color: colors.encre, flex: 1 }]}>{title}</Text>
             {step !== 'sending' && (
-              <Pressable onPress={onClose} hitSlop={10} accessibilityLabel={tr('Fermer')}>
+              <Pressable accessibilityRole="button" onPress={onClose} style={styles.close} accessibilityLabel={tr('Fermer')}>
                 <X size={22} color={colors.textMuted} />
               </Pressable>
             )}
@@ -131,7 +133,7 @@ export function MobileMoneySheet({ visible, title, amount, forClient, defaultPho
                   <Text style={[text.small, { color: colors.textMuted }]}>{tr('En attente de la validation…')}</Text>
                 </View>
               ) : (
-                <Text style={[text.small, { color: colors.terre, textAlign: 'center' }]}>
+                <Text style={[text.small, { color: colors.terreDark, textAlign: 'center' }]}>
                   {tr('Toujours pas de validation. Si elle arrive plus tard, le paiement sera pris en compte automatiquement.')}</Text>
               )}
               <Button label={tr('Fermer')} variant="ghost" onPress={onClose} style={{ alignSelf: 'stretch', marginTop: spacing.sm }} />
@@ -142,7 +144,7 @@ export function MobileMoneySheet({ visible, title, amount, forClient, defaultPho
               <Text style={[text.label, { color: colors.textMuted, marginTop: spacing.md }]}>{tr('RÉSEAU')}</Text>
               <View style={styles.chips}>
                 {NETWORKS.map(n => (
-                  <Pressable key={n.key} style={[styles.chip, network === n.key && styles.chipOn]} onPress={() => { setNetwork(n.key); setError(''); }}>
+                  <Pressable accessibilityRole="button" key={n.key} style={[styles.chip, network === n.key && styles.chipOn]} onPress={() => { setNetwork(n.key); setError(''); }}>
                     <Text style={[text.bodyMd, { color: network === n.key ? colors.white : colors.encre }]}>{n.label}</Text>
                   </Pressable>
                 ))}
@@ -182,6 +184,9 @@ export function MobileMoneySheet({ visible, title, amount, forClient, defaultPho
 
 const styles = StyleSheet.create({
   backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(6,41,31,0.45)' },
+  backdropWide: { justifyContent: 'center', padding: spacing.xl },
+  dialog: { maxWidth: 480, borderRadius: radii.xl, paddingBottom: spacing.xl },
+  close: { width: 44, height: 44, marginVertical: -spacing.sm, marginRight: -spacing.sm, alignItems: 'center', justifyContent: 'center' },
   sheet: { backgroundColor: colors.creme, borderTopLeftRadius: radii.xl, borderTopRightRadius: radii.xl, padding: spacing.xl, paddingBottom: spacing.xxl, width: '100%', maxWidth: 560, alignSelf: 'center' },
   head: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginBottom: spacing.md },
   chips: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.sm },
@@ -189,7 +194,7 @@ const styles = StyleSheet.create({
   chipOn: { backgroundColor: colors.encre, borderColor: colors.encre },
   phoneRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, height: 52, borderRadius: radii.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.white, paddingHorizontal: spacing.lg, marginTop: spacing.sm },
   phoneInput: { flex: 1, height: '100%', ...text.bodyMd, color: colors.encre, letterSpacing: 1 } as any,
-  error: { color: colors.terre, fontSize: 14, marginTop: spacing.md },
+  error: { color: colors.terreDark, fontSize: 14, marginTop: spacing.md },
   center: { alignItems: 'center', gap: spacing.md, paddingVertical: spacing.md },
   round: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center' },
   waitRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },

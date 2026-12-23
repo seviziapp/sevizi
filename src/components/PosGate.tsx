@@ -29,11 +29,11 @@ export function PosGate({ title, children }: { title: string; children: React.Re
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
       <View style={styles.header}>
-        <Pressable style={[styles.back, shadow.sm]} onPress={() => sevigoBack(router)}>
+        <Pressable accessibilityRole="button" accessibilityLabel={tr('Retour')} style={[styles.back, shadow.sm]} onPress={() => sevigoBack(router)}>
           <ArrowLeft size={22} color={colors.encre} />
         </Pressable>
         <Text style={[text.h2, { color: colors.encre }]}>{title}</Text>
-        <View style={{ width: 40 }} />
+        <View style={{ width: 44 }} />
       </View>
       {state === 'loading' ? (
         <ActivityIndicator color={colors.vert} style={{ marginTop: 60 }} />
@@ -53,7 +53,7 @@ export function PosGate({ title, children }: { title: string; children: React.Re
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.creme },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
-  back: { width: 40, height: 40, borderRadius: radii.md, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' },
+  back: { width: 44, height: 44, borderRadius: radii.md, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' },
   locked: { flex: 1, justifyContent: 'center', paddingHorizontal: spacing.xl },
   lockIcon: { width: 64, height: 64, borderRadius: radii.xl, backgroundColor: '#F2FBF6', alignItems: 'center', justifyContent: 'center', alignSelf: 'center', marginBottom: spacing.lg },
 });

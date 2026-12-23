@@ -8,6 +8,7 @@ import {
   Heart, Briefcase, Clock, TrendingUp, Crown,
 } from 'lucide-react-native';
 import { colors, text, radii, spacing, shadow, gradients } from '../../src/theme/tokens';
+import { useLayout } from '../../src/theme/responsive';
 import { Button } from '../../src/components/Button';
 import { CategoryIcon } from '../../src/components/CategoryIcon';
 import { fetchProvider, fetchProviderReviews, fetchProviderCompletedCount, addFavorite, removeFavorite, isFavorite } from '../../src/lib/api';
@@ -17,6 +18,7 @@ import { reportError } from '../../src/lib/reportError';
 
 import { tr } from '../../src/i18n';
 export default function ProviderProfileView() {
+  const { inset } = useLayout('read');
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id?: string }>();
   const [provider, setProvider] = useState<Provider | null>(null);
@@ -48,17 +50,17 @@ export default function ProviderProfileView() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      <View style={styles.header}>
-        <Pressable style={styles.back} onPress={() => router.back()}>
+      <View style={[styles.header, inset]}>
+        <Pressable accessibilityRole="button" accessibilityLabel={tr('Retour')} style={styles.back} onPress={() => router.back()}>
           <ArrowLeft size={22} color={colors.encre} />
         </Pressable>
         <Text style={[text.h2, { color: colors.encre }]} numberOfLines={1}>{provider.name}</Text>
-        <Pressable style={styles.heartBtn} onPress={toggleFav}>
+        <Pressable accessibilityRole="button" accessibilityLabel={tr('Favori')} style={styles.heartBtn} onPress={toggleFav}>
           <Heart size={20} color={faved ? colors.terre : colors.textMuted} fill={faved ? colors.terre : 'none'} />
         </Pressable>
       </View>
 
-      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={[styles.scroll, inset]} showsVerticalScrollIndicator={false}>
         {/* Hero — gradient cover panel with the avatar floating over it */}
         <View style={[styles.heroWrap, shadow.lg]}>
           <LinearGradient colors={gradients.forest} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.hero}>
@@ -165,8 +167,8 @@ export default function ProviderProfileView() {
 
       {/* CTA footer — no direct call button: all contact stays in-app via
           messaging, never a raw phone number. */}
-      <View style={styles.footer}>
-        <Pressable style={styles.messageBtn} onPress={() => router.push({ pathname: '/shared/thread', params: { otherName: provider.name } })}>
+      <View style={[styles.footer, inset]}>
+        <Pressable accessibilityRole="button" accessibilityLabel={tr('Envoyer un message')} style={styles.messageBtn} onPress={() => router.push({ pathname: '/shared/thread', params: { otherName: provider.name } })}>
           <MessageCircle size={20} color={colors.encre} />
         </Pressable>
         {provider.bookable ? (
@@ -204,8 +206,8 @@ function Stat({ value, label, icon }: { value: string; label: string; icon: Reac
   return (
     <View style={styles.stat}>
       {icon}
-      <Text style={[text.data, { color: colors.encre, fontSize: 16 }]}>{value}</Text>
-      <Text style={[text.label, { color: colors.textMuted, fontSize: 10 }]}>{label.toUpperCase()}</Text>
+      <Text style={[text.data, { color: colors.encre, fontSize: 16, lineHeight: 22 }]}>{value}</Text>
+      <Text style={[text.label, { color: colors.textMuted, fontSize: 11, lineHeight: 15 }]}>{label.toUpperCase()}</Text>
     </View>
   );
 }
@@ -213,8 +215,8 @@ function Stat({ value, label, icon }: { value: string; label: string; icon: Reac
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.creme },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
-  back: { width: 40, height: 40, borderRadius: radii.md, backgroundColor: colors.white, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
-  heartBtn: { width: 40, height: 40, borderRadius: radii.md, backgroundColor: colors.white, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
+  back: { width: 44, height: 44, borderRadius: radii.md, backgroundColor: colors.white, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
+  heartBtn: { width: 44, height: 44, borderRadius: radii.md, backgroundColor: colors.white, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
   scroll: { padding: spacing.xl, gap: spacing.xl, paddingBottom: 120 },
   heroWrap: { borderRadius: radii.xxl, overflow: 'hidden' },
   hero: { alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.xxl, paddingHorizontal: spacing.xl },
@@ -223,7 +225,7 @@ const styles = StyleSheet.create({
   avatar: { width: 88, height: 88, borderRadius: 44, backgroundColor: colors.vert, alignItems: 'center', justifyContent: 'center' },
   catRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   distancePill: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: colors.surface, paddingHorizontal: spacing.sm, paddingVertical: 3, borderRadius: radii.pill },
-  badgeRow: { flexDirection: 'row', gap: spacing.sm },
+  badgeRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: spacing.sm },
   verifiedBadge: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: colors.surface, paddingHorizontal: spacing.md, paddingVertical: 6, borderRadius: radii.pill },
   proBadge: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#FCEFC7', paddingHorizontal: spacing.md, paddingVertical: 6, borderRadius: radii.pill },
   onlineRow: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: spacing.md, paddingVertical: 6, borderRadius: radii.pill, borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)' },

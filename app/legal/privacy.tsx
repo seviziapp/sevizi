@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { ArrowLeft } from 'lucide-react-native';
 import { colors, text, radii, spacing } from '../../src/theme/tokens';
+import { useLayout } from '../../src/theme/responsive';
 import { tr } from '../../src/i18n';
 import { isSevigoBrand, DEVELOPER_NAME, SUPPORT_EMAIL } from '../../src/lib/brand';
 
@@ -17,19 +18,20 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 }
 
 function SevizPrivacy() {
+  const { inset } = useLayout('read');
   const router = useRouter();
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
-      <View style={styles.header}>
-        <Pressable style={styles.back} onPress={() => router.back()}>
+      <View style={[styles.header, inset]}>
+        <Pressable accessibilityRole="button" accessibilityLabel={tr('Retour')} style={styles.back} onPress={() => router.back()}>
           <ArrowLeft size={22} color={colors.encre} />
         </Pressable>
         <Text style={[text.h2, { color: colors.encre }]}>Confidentialité</Text>
-        <View style={{ width: 40 }} />
+        <View style={{ width: 44 }} />
       </View>
 
-      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-        <Text style={[text.label, { color: colors.textMuted }]}>DERNIÈRE MISE À JOUR : JUILLET 2026</Text>
+      <ScrollView contentContainerStyle={[styles.scroll, inset]} showsVerticalScrollIndicator={false}>
+        <Text style={[text.caption, { color: colors.textMuted }]}>DERNIÈRE MISE À JOUR : JUILLET 2026</Text>
 
         <Section title="1. Qui nous sommes">
           Sèvizi, publiée par We Are Aurum, est une plateforme qui met en relation des clients avec des prestataires de services
@@ -73,7 +75,7 @@ function SevizPrivacy() {
           Vos données sont conservées tant que votre compte est actif. Vous pouvez supprimer votre compte
           à tout moment depuis Profil → Sécurité & confiance (ou l'écran équivalent côté prestataire), ou
           via{' '}
-          <Text style={{ color: colors.vert }} onPress={() => router.push('/legal/delete-account')}>
+          <Text style={{ color: colors.vertDark }} onPress={() => router.push('/legal/delete-account')}>
             cette page dédiée
           </Text>
           {' '}: cette action est immédiate et irréversible. Votre profil, votre galerie, vos messages, vos
@@ -98,6 +100,7 @@ function SevizPrivacy() {
 // Privacy policy of the Sèvi Go app (go.sevizi.app and the Sèvi Go Android app).
 // Names the app, the developer and the contact so it matches the Google Play listing.
 function SevigoPrivacy() {
+  const { inset } = useLayout('read');
   const router = useRouter();
   const sections: [string, string][] = [
     [tr('1. Qui nous sommes'), tr("Sèvi Go est une application de facturation, de caisse et de gestion de stock pour commerçants et artisans, publiée et exploitée par {dev} (« nous »). Cette politique explique quelles données Sèvi Go collecte et comment elles sont utilisées. Contact : {mail}.", { dev: DEVELOPER_NAME, mail: SUPPORT_EMAIL })],
@@ -110,18 +113,18 @@ function SevigoPrivacy() {
   ];
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
-      <View style={styles.header}>
-        <Pressable style={styles.back} onPress={() => router.back()}>
+      <View style={[styles.header, inset]}>
+        <Pressable accessibilityRole="button" accessibilityLabel={tr('Retour')} style={styles.back} onPress={() => router.back()}>
           <ArrowLeft size={22} color={colors.encre} />
         </Pressable>
         <Text style={[text.h2, { color: colors.encre }]}>{tr('Confidentialité')}</Text>
-        <View style={{ width: 40 }} />
+        <View style={{ width: 44 }} />
       </View>
-      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={[styles.scroll, inset]} showsVerticalScrollIndicator={false}>
         <Text style={[text.h3, { color: colors.encre }]}>{tr('Politique de confidentialité de Sèvi Go')}</Text>
-        <Text style={[text.label, { color: colors.textMuted }]}>{tr('DERNIÈRE MISE À JOUR : OCTOBRE 2026')}</Text>
+        <Text style={[text.caption, { color: colors.textMuted }]}>{tr('DERNIÈRE MISE À JOUR : OCTOBRE 2026')}</Text>
         {sections.map(([title, body]) => <Section key={title} title={title}>{body}</Section>)}
-        <Text style={[text.small, { color: colors.vert }]} onPress={() => router.push('/legal/delete-account' as any)}>{tr('Supprimer mon compte')}</Text>
+        <Text style={[text.small, { color: colors.vertDark }]} onPress={() => router.push('/legal/delete-account' as any)}>{tr('Supprimer mon compte')}</Text>
       </ScrollView>
     </SafeAreaView>
   );
@@ -134,6 +137,6 @@ export default function PrivacyPolicy() {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.creme },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
-  back: { width: 40, height: 40, borderRadius: radii.md, backgroundColor: colors.white, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
+  back: { width: 44, height: 44, borderRadius: radii.md, backgroundColor: colors.white, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
   scroll: { padding: spacing.xl, gap: spacing.lg, paddingBottom: spacing.xxxl },
 });

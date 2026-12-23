@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { ArrowLeft, Clock, User, Check, X as XIcon } from 'lucide-react-native';
 import { colors, text, radii, spacing, shadow } from '../../src/theme/tokens';
+import { useLayout, Grid } from '../../src/theme/responsive';
 import { alert } from '../../src/lib/alert';
 import { fetchProviderAppointments, markAppointmentStatus, cancelAppointment } from '../../src/lib/api';
 import type { Appointment } from '../../src/lib/types';
@@ -17,6 +18,7 @@ function fmtTime(iso: string) {
 }
 
 export default function ProviderAgenda() {
+  const { inset } = useLayout('form');
   const router = useRouter();
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [loading, setLoading] = useState(true);
@@ -52,18 +54,18 @@ export default function ProviderAgenda() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      <View style={styles.header}>
-        <Pressable style={styles.back} onPress={() => router.back()}>
+      <View style={[styles.header, inset]}>
+        <Pressable accessibilityRole="button" accessibilityLabel={tr('Retour')} style={styles.back} onPress={() => router.back()}>
           <ArrowLeft size={22} color={colors.encre} />
         </Pressable>
         <Text style={[text.h2, { color: colors.encre }]}>{tr('Mon agenda')}</Text>
-        <View style={{ width: 40 }} />
+        <View style={{ width: 44 }} />
       </View>
 
       {loading ? (
         <ActivityIndicator color={colors.vert} style={{ marginTop: 60 }} />
       ) : (
-        <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+        <ScrollView contentContainerStyle={[styles.scroll, inset]} showsVerticalScrollIndicator={false}>
           {days.length === 0 && (
             <Text style={[text.body, { color: colors.textMuted, textAlign: 'center', marginTop: 40 }]}>
               {tr('Aucun rendez-vous à venir.')}</Text>
@@ -71,7 +73,7 @@ export default function ProviderAgenda() {
           {days.map(([key, items]) => (
             <View key={key} style={{ gap: spacing.sm }}>
               <Text style={[text.label, { color: colors.textMuted }]}>{fmtDay(new Date(key)).toUpperCase()}</Text>
-              {items.map(a => (
+              <Grid max={1} gap={spacing.sm}>{items.map(a => (
                 <View key={a.id} style={[styles.card, shadow.card]}>
                   <View style={styles.timeCol}>
                     <Clock size={14} color={colors.vert} />
@@ -85,16 +87,16 @@ export default function ProviderAgenda() {
                     </View>
                     {a.status === 'confirmed' && (
                       <View style={styles.actionsRow}>
-                        <Pressable style={[styles.pill, { backgroundColor: colors.surface }]} onPress={() => onComplete(a)}>
+                        <Pressable accessibilityRole="button" style={[styles.pill, { backgroundColor: colors.surface }]} onPress={() => onComplete(a)}>
                           <Check size={13} color={colors.vert} />
-                          <Text style={[text.small, { color: colors.vert }]}>{tr('Terminé')}</Text>
+                          <Text style={[text.small, { color: colors.vertDark }]}>{tr('Terminé')}</Text>
                         </Pressable>
-                        <Pressable style={[styles.pill, { backgroundColor: '#FCEFC7' }]} onPress={() => onNoShow(a)}>
+                        <Pressable accessibilityRole="button" style={[styles.pill, { backgroundColor: '#FCEFC7' }]} onPress={() => onNoShow(a)}>
                           <Text style={[text.small, { color: colors.encre }]}>{tr('Absent')}</Text>
                         </Pressable>
-                        <Pressable style={styles.pill} onPress={() => onCancel(a)}>
+                        <Pressable accessibilityRole="button" style={styles.pill} onPress={() => onCancel(a)}>
                           <XIcon size={13} color={colors.terre} />
-                          <Text style={[text.small, { color: colors.terre }]}>{tr('Annuler')}</Text>
+                          <Text style={[text.small, { color: colors.terreDark }]}>{tr('Annuler')}</Text>
                         </Pressable>
                       </View>
                     )}
@@ -105,7 +107,7 @@ export default function ProviderAgenda() {
                     )}
                   </View>
                 </View>
-              ))}
+              ))}</Grid>
             </View>
           ))}
         </ScrollView>
@@ -117,11 +119,11 @@ export default function ProviderAgenda() {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.creme },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
-  back: { width: 40, height: 40, borderRadius: radii.md, backgroundColor: colors.white, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
+  back: { width: 44, height: 44, borderRadius: radii.md, backgroundColor: colors.white, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
   scroll: { padding: spacing.xl, gap: spacing.lg, paddingBottom: spacing.xxxl },
   card: { flexDirection: 'row', gap: spacing.md, backgroundColor: colors.white, borderRadius: radii.md, padding: spacing.lg, borderWidth: 1, borderColor: colors.border },
   timeCol: { alignItems: 'center', gap: 4, width: 56 },
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 },
-  actionsRow: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.sm },
-  pill: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: spacing.sm, paddingVertical: 6, borderRadius: radii.pill, borderWidth: 1, borderColor: colors.border },
+  actionsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.sm },
+  pill: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: spacing.md, minHeight: 40, borderRadius: radii.pill, borderWidth: 1, borderColor: colors.border },
 });
